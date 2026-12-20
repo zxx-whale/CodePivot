@@ -1,3 +1,4 @@
+import Cleanup from "../components/Cleanup";
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
@@ -147,6 +148,7 @@ export default function Storage() {
           )}
         </>
       )}
+      <Cleanup />
     </section>
   );
 }

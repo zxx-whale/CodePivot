@@ -1,3 +1,4 @@
+import Desk from "./pages/Desk";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -40,6 +41,7 @@ const navigation = [
   { id: "projects", title: "项目", icon: FolderCode },
   { id: "websites", title: "网站导航", icon: Globe2 },
   { id: "tools", title: "工具与 Agent", icon: Terminal },
+  { id: "desk", title: "工作区与保险箱", icon: ShieldCheck },
   { id: "storage", title: "空间分析", icon: HardDrive },
 ] as const;
 export default function App() {
@@ -291,6 +293,8 @@ export default function App() {
                   saving={saving}
                   save={save}
                 />
+              ) : page === "desk" ? (
+                <Desk items={items} reload={reload} />
               ) : page === "storage" ? (
                 <Storage />
               ) : (

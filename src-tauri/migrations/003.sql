@@ -1,0 +1,3 @@
+CREATE TABLE entries(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,kind TEXT NOT NULL,payload BLOB NOT NULL);
+CREATE VIRTUAL TABLE documents USING fts5(path UNINDEXED,body,tokenize='trigram');
+PRAGMA user_version=3;

@@ -1,7 +1,10 @@
+mod cache;
 mod data;
 mod db;
+mod index;
 mod resources;
 mod storage;
+mod vault;
 mod window;
 use data::Result;
 use db::Preferences;
@@ -47,7 +50,7 @@ fn info(state: &AppState) -> Result<AppInfo> {
     let conn = state.conn.lock().map_err(|_| "数据库暂不可用")?;
     Ok(AppInfo {
         data_dir: state.root.display().to_string(),
-        db_version: 2,
+        db_version: 3,
         version: env!("CARGO_PKG_VERSION").into(),
         preferences: db::preferences(&conn)?,
         shortcut_error: state
@@ -146,7 +149,15 @@ pub fn run() {
             resources::detect_tools,
             storage::disks,
             storage::scan,
-            storage::scan_control
+            storage::scan_control,
+            vault::entries,
+            vault::add_entry,
+            vault::entry_action,
+            index::index_folder,
+            index::search_text,
+            cache::dry_run,
+            cache::cancel_clean,
+            cache::clean_temp
         ])
         .setup(|app| {
             let init = || -> Result<(PathBuf, rusqlite::Connection, Preferences)> {

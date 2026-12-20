@@ -5,6 +5,7 @@ export type Page =
   | "projects"
   | "websites"
   | "tools"
+  | "desk"
   | "storage"
   | "settings";
 export interface Preferences {
