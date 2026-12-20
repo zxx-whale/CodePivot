@@ -45,18 +45,28 @@ pub fn prepare(path: &Path) -> Result<PathBuf> {
                 .map_err(|_| format!("无法创建 {name} 目录，请选择可写目录"))?;
         }
     }
-    let db = root.join("db").join("codepivot.db");
-    if db.exists() {
-        let meta = std::fs::symlink_metadata(db).map_err(|_| "无法检查数据库")?;
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            if meta.file_attributes() & 0x400 != 0 {
-                return Err("数据库不能是目录联接或符号链接".into());
-            }
+    for file in [
+        "codepivot.db",
+        "codepivot.db-wal",
+        "codepivot.db-shm",
+        "codepivot.db-journal",
+    ] {
+        let db = root.join("db").join(file);
+        if db.is_symlink() {
+            return Err("拒绝数据库链接".into());
         }
-        if !meta.is_file() || meta.file_type().is_symlink() {
-            return Err("数据库路径不是普通文件".into());
+        if db.exists() {
+            let meta = std::fs::symlink_metadata(db).map_err(|_| "无法检查数据库")?;
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt;
+                if meta.file_attributes() & 0x400 != 0 {
+                    return Err("数据库不能是目录联接或符号链接".into());
+                }
+            }
+            if !meta.is_file() || meta.file_type().is_symlink() {
+                return Err("数据库路径不是普通文件".into());
+            }
         }
     }
     Ok(root)

@@ -159,6 +159,30 @@ mod tests {
         assert_eq!(preferences(&c).unwrap(), Preferences::default());
     }
     #[test]
+    fn migration_keeps_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = crate::data::prepare(dir.path()).unwrap();
+        let old = Connection::open(root.join("db/codepivot.db")).unwrap();
+        old.execute_batch(include_str!("../migrations/001.sql"))
+            .unwrap();
+        save(&old, &Preferences::default()).unwrap();
+        drop(old);
+        let c = open(&root).unwrap();
+        assert_eq!(preferences(&c).unwrap(), Preferences::default());
+        let backup = std::fs::read_dir(root.join("backups"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let b = Connection::open(backup).unwrap();
+        assert_eq!(
+            b.pragma_query_value(None, "user_version", |row| row.get::<_, i32>(0))
+                .unwrap(),
+            1
+        );
+    }
+    #[test]
     fn reopening_is_idempotent() {
         let (d, c) = db();
         drop(c);

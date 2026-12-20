@@ -138,6 +138,22 @@ pub async fn clean_temp(
         .take()
         .filter(|p| p.id == id)
         .ok_or("清单过期，请重新预演")?;
+    let details = p
+        .files
+        .iter()
+        .map(|x| format!("{}  {} 字节", x.name, x.size))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let confirm = rfd::AsyncMessageDialog::new()
+        .set_title("永久删除码枢临时文件")
+        .set_description(format!("{}\n{}\n操作不可撤销。", p.root, details))
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .set_level(rfd::MessageLevel::Warning)
+        .show()
+        .await;
+    if !matches!(confirm, rfd::MessageDialogResult::Yes) {
+        return Ok("已取消，未删除文件".into());
+    }
     let root = state.root.clone();
     CANCEL.store(false, SeqCst);
     tauri::async_runtime::spawn_blocking(move || {

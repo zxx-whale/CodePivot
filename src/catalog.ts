@@ -1,4 +1,3 @@
-import { pinyin } from "pinyin-pro";
 export const kinds = {
   file: "文件",
   folder: "目录",
@@ -35,7 +34,8 @@ export function fresh(kind: Kind = "file") {
   };
 }
 export type Item = ReturnType<typeof fresh>;
-export function initials(s: string) {
+export async function initials(s: string) {
+  const { pinyin } = await import("pinyin-pro");
   return pinyin(s, {
     pattern: "first",
     toneType: "none",

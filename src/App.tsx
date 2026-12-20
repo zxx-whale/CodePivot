@@ -104,7 +104,9 @@ export default function App() {
     };
     window.addEventListener("keydown", key);
     const unlisten = desktop
-      ? listen("command-panel", () => setPanel(true))
+      ? listen<boolean>("command-panel", (event) =>
+          setPanel((prev) => (event.payload ? !prev : true)),
+        )
       : null;
     return () => {
       window.removeEventListener("keydown", key);

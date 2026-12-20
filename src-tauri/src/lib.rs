@@ -127,12 +127,12 @@ pub fn run() {
                 .with_handler(|app, _shortcut, event| {
                     if event.state == ShortcutState::Pressed {
                         if let Some(w) = app.get_webview_window("main") {
-                            if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) {
-                                let _ = w.hide();
-                            } else {
+                            let focused =
+                                w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false);
+                            if !focused {
                                 reveal(app);
-                                let _ = app.emit_to("main", "command-panel", ());
                             }
+                            let _ = app.emit_to("main", "command-panel", focused);
                         }
                     }
                 })

@@ -3,7 +3,7 @@ import { fresh, search, initials } from "./catalog";
 const project = {
   ...fresh("project"),
   title: "码枢开发",
-  initials: initials("码枢开发"),
+  initials: await initials("码枢开发"),
   target: "F:\\资料 库",
   aliases: "pivot",
   tags: "工作",
@@ -34,4 +34,16 @@ test("网址和收藏、频次、相关度", () => {
   expect(
     search([project, { ...web, title: "码枢开发者" }], "码枢开发")[0],
   ).toBe(project);
+});
+
+test("五万条资源内按路径查找", () => {
+  const data = Array.from({ length: 50000 }, (_, id) => ({
+    ...project,
+    id,
+    target: "F:\\projects\\work-" + id,
+  }));
+  const start = performance.now();
+  const hit = search(data, "work-49999");
+  console.log("单次 50000 条内存查询耗时", performance.now() - start, "ms");
+  expect(hit.map((r) => r.id)).toEqual([49999]);
 });

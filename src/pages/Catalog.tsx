@@ -152,7 +152,7 @@ export default function Catalog({
   async function save(item: Item) {
     try {
       await call("save_resource", {
-        resource: { ...item, initials: initials(item.title) },
+        resource: { ...item, initials: await initials(item.title) },
       });
       await reload();
       set(null);
