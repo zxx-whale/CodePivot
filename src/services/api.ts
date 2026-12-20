@@ -13,4 +13,14 @@ export const api = {
   info: () => call<AppInfo>("app_info"),
   savePreferences: (preferences: Preferences) =>
     call<AppInfo>("save_preferences", { preferences }),
+  browserBookmarks: () =>
+    call<{
+      bookmarks: Array<{
+        browser: string;
+        title: string;
+        url: string;
+        category: string;
+      }>;
+      errors: string[];
+    }>("browser_bookmarks"),
 };

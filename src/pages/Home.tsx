@@ -16,16 +16,21 @@ import {
 } from "lucide-react";
 import Empty from "../components/Empty";
 import type { Page } from "../types";
+import Workspaces from "../components/Workspaces";
 export default function Home({
   navigate,
   shortcut,
   items,
   launch,
+  reload,
+  notify,
 }: {
   navigate: (page: Page) => void;
   shortcut: string;
   items: Item[];
   launch: (item: Item) => void;
+  reload: () => Promise<void>;
+  notify: (message: string) => void;
 }) {
   const favorites = items.filter((r) => r.favorite).slice(0, 5);
   const recent = items
@@ -60,6 +65,7 @@ export default function Home({
   ] as const;
   return (
     <>
+      <Workspaces items={items} reload={reload} notify={notify} />
       <div className="summary-grid">
         {cards.map((card, i) => (
           <button
@@ -136,7 +142,7 @@ export default function Home({
             {[
               {
                 title: "整理你的项目",
-                text: "为目录配置 IDE 和终端",
+                text: "添加目录，随时打开",
                 page: "projects",
               },
               {

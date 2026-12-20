@@ -57,7 +57,7 @@ pub fn open(root: &Path) -> Result<Connection> {
     let version: i32 = conn
         .pragma_query_value(None, "user_version", |r| r.get(0))
         .map_err(|_| "数据库版本读取失败")?;
-    if version > 3 {
+    if version > 4 {
         return Err("数据库来自更新的应用版本，请使用新版 CodePivot".into());
     }
     if version == 0 {
@@ -66,9 +66,9 @@ pub fn open(root: &Path) -> Result<Connection> {
             .map_err(|_| "数据库迁移失败")?;
         tx.commit().map_err(|_| "数据库事务提交失败")?;
     }
-    if version > 0 && version < 3 {
+    if version > 0 && version < 4 {
         let dest = root.join("backups").join(format!(
-            "before-v3-{}.db",
+            "before-v4-{}.db",
             std::time::UNIX_EPOCH
                 .elapsed()
                 .unwrap_or_default()
@@ -92,6 +92,12 @@ pub fn open(root: &Path) -> Result<Connection> {
             "COMMIT;"
         ))
         .map_err(|_| "工作区数据库升级失败")?;
+    }
+    if version < 4 {
+        let tx = conn.transaction().map_err(|_| "网站排序迁移事务失败")?;
+        tx.execute_batch(include_str!("../migrations/004.sql"))
+            .map_err(|_| "网站排序迁移失败，原数据已保留")?;
+        tx.commit().map_err(|_| "网站排序迁移提交失败")?;
     }
     Ok(conn)
 }
@@ -120,6 +126,122 @@ pub fn save(conn: &Connection, p: &Preferences) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn v4_migration_preserves_payloads_and_stable_unique_order() {
+        let dir = tempfile::tempdir().unwrap();
+        crate::data::prepare(dir.path()).unwrap();
+        let c = Connection::open(dir.path().join("db/codepivot.db")).unwrap();
+        c.execute_batch(concat!(
+            include_str!("../migrations/001.sql"),
+            include_str!("../migrations/002.sql"),
+            include_str!("../migrations/003.sql")
+        ))
+        .unwrap();
+        let payloads = [
+            r#"{"kind":"web","title":"A","createdAt":12,"sortOrder":0,"tags":"保留"}"#,
+            r#"{"kind":"web","title":"B","createdAt":12,"sortOrder":0}"#,
+            r#"{"kind":"web","title":"C","createdAt":5,"sortOrder":-1}"#,
+            r#"{"kind":"app","title":"工具"}"#,
+        ];
+        for raw in payloads {
+            c.execute("INSERT INTO resources(payload) VALUES(?1)", [raw])
+                .unwrap();
+        }
+        drop(c);
+        let c = open(dir.path()).unwrap();
+        let ids: Vec<i64> = c
+            .prepare(
+                "SELECT id FROM resources WHERE website_order IS NOT NULL ORDER BY website_order",
+            )
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect();
+        assert_eq!(ids, vec![3, 2, 1]);
+        for (index, raw) in payloads.iter().enumerate() {
+            assert_eq!(
+                &c.query_row(
+                    "SELECT payload FROM resources WHERE id=?1",
+                    [index + 1],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                raw
+            );
+        }
+        assert_eq!(
+            c.query_row(
+                "SELECT COUNT(DISTINCT website_order) FROM resources",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            3
+        );
+        let backup = std::fs::read_dir(dir.path().join("backups"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let b = Connection::open(backup).unwrap();
+        assert_eq!(
+            b.pragma_query_value(None, "user_version", |r| r.get::<_, i32>(0))
+                .unwrap(),
+            3
+        );
+        drop(c);
+        let c = open(dir.path()).unwrap();
+        assert_eq!(
+            c.query_row(
+                "SELECT website_order FROM resources WHERE id=?1",
+                [3],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+    }
+    #[test]
+    fn failed_v4_migration_rolls_back_and_keeps_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        crate::data::prepare(dir.path()).unwrap();
+        let c = Connection::open(dir.path().join("db/codepivot.db")).unwrap();
+        c.execute_batch(concat!(
+            include_str!("../migrations/001.sql"),
+            include_str!("../migrations/002.sql"),
+            include_str!("../migrations/003.sql")
+        ))
+        .unwrap();
+        c.execute(
+            "INSERT INTO resources(payload) VALUES(?1)",
+            [r#"{"kind":"web","title":"保留"}"#],
+        )
+        .unwrap();
+        c.execute_batch("CREATE INDEX website_order_unique ON resources(id);")
+            .unwrap();
+        drop(c);
+        assert!(open(dir.path()).is_err());
+        let c = Connection::open(dir.path().join("db/codepivot.db")).unwrap();
+        assert_eq!(
+            c.pragma_query_value(None, "user_version", |r| r.get::<_, i32>(0))
+                .unwrap(),
+            3
+        );
+        assert_eq!(
+            c.query_row("SELECT COUNT(*) FROM resources", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+        assert!(c.prepare("SELECT website_order FROM resources").is_err());
+        assert_eq!(
+            std::fs::read_dir(dir.path().join("backups"))
+                .unwrap()
+                .count(),
+            1
+        );
+    }
     fn db() -> (tempfile::TempDir, Connection) {
         let dir = tempfile::tempdir().unwrap();
         crate::data::prepare(dir.path()).unwrap();
@@ -132,7 +254,7 @@ mod tests {
         assert_eq!(
             c.pragma_query_value(None, "user_version", |r| r.get::<_, i32>(0))
                 .unwrap(),
-            3
+            4
         );
         c.execute("CREATE VIRTUAL TABLE temp.test_fts USING fts5(text)", [])
             .unwrap();

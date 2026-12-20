@@ -1,11 +1,14 @@
+mod bookmarks;
 mod cache;
 mod data;
 mod db;
+mod icons;
 mod index;
 mod resources;
 mod storage;
 mod vault;
 mod window;
+mod workspaces;
 use data::Result;
 use db::Preferences;
 use serde::Serialize;
@@ -50,7 +53,7 @@ fn info(state: &AppState) -> Result<AppInfo> {
     let conn = state.conn.lock().map_err(|_| "数据库暂不可用")?;
     Ok(AppInfo {
         data_dir: state.root.display().to_string(),
-        db_version: 3,
+        db_version: 4,
         version: env!("CARGO_PKG_VERSION").into(),
         preferences: db::preferences(&conn)?,
         shortcut_error: state
@@ -143,10 +146,17 @@ pub fn run() {
             save_preferences,
             resources::resources,
             resources::save_resource,
+            resources::patch_resource,
+            resources::reorder_website,
+            icons::resource_icon,
+            workspaces::workspaces,
+            workspaces::save_workspace,
+            workspaces::remove_workspace,
             resources::remove_resource,
             resources::open_resource,
             resources::inspect_path,
             resources::detect_tools,
+            bookmarks::browser_bookmarks,
             storage::disks,
             storage::scan,
             storage::scan_control,

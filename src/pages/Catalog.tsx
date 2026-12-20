@@ -1,5 +1,4 @@
-import { useEffect, useState, useRef } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
+import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   Star,
@@ -8,7 +7,11 @@ import {
   File,
   Terminal,
   ArrowUpRight,
-  Copy,
+  MoreHorizontal,
+  LayoutGrid,
+  List,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { call, desktop } from "../services/api";
 import {
@@ -16,11 +19,21 @@ import {
   initials,
   kinds,
   search,
+  categoryName,
+  suggestedName,
+  formPatch,
+  websiteSort,
   type Kind,
   type Item,
 } from "../catalog";
 import { readableError } from "../utils";
-const icon = {
+import ResourceEditor from "../components/ResourceEditor";
+import ResourceIcon from "../components/ResourceIcon";
+import BrowserBookmarkImport, {
+  type BrowserBookmark,
+} from "../components/BrowserBookmarkImport";
+
+const icons = {
   project: Folder,
   app: Terminal,
   command: Terminal,
@@ -28,8 +41,39 @@ const icon = {
   folder: Folder,
   web: Globe,
 };
+function positionMenu(event: React.SyntheticEvent<HTMLDetailsElement>) {
+  const menu = event.currentTarget;
+  if (!menu.open) return;
+  document
+    .querySelectorAll<HTMLDetailsElement>(".entry-menu[open]")
+    .forEach((other) => {
+      if (other !== menu) other.open = false;
+    });
+  const panel = menu.querySelector<HTMLElement>(".entry-menu-items");
+  if (!panel) return;
+  const anchor = menu.getBoundingClientRect();
+  const height = panel.getBoundingClientRect().height;
+  panel.style.left =
+    Math.max(8, Math.min(anchor.right - 185, window.innerWidth - 193)) + "px";
+  panel.style.top =
+    Math.max(
+      8,
+      anchor.bottom + height < window.innerHeight - 8
+        ? anchor.bottom
+        : anchor.top - height,
+    ) + "px";
+}
+function contextMenu(event: React.MouseEvent<HTMLElement>) {
+  const menu =
+    event.currentTarget.querySelector<HTMLDetailsElement>(".entry-menu");
+  if (menu) {
+    event.preventDefault();
+    menu.open = true;
+    menu.querySelector("summary")?.focus();
+  }
+}
 export function Row({
-  item: r,
+  item,
   launch,
   children,
   active = false,
@@ -39,19 +83,27 @@ export function Row({
   children?: React.ReactNode;
   active?: boolean;
 }) {
-  const Icon = icon[r.kind];
+  const Icon = icons[item.kind];
   return (
-    <div className={"res-row " + (active ? "chosen" : "")}>
-      <button className="res-main" title={r.target} onClick={launch}>
-        <Icon size={18} />
+    <div
+      className={"res-row " + (active ? "chosen" : "")}
+      onContextMenu={contextMenu}
+    >
+      <button
+        className="res-main"
+        title={item.title + "\n" + item.target}
+        onClick={launch}
+      >
+        {["app", "command"].includes(item.kind) ? (
+          <ResourceIcon path={item.target} name={item.title} />
+        ) : (
+          <Icon size={18} />
+        )}
         <span>
-          <b>{r.title}</b>
-          <small>{r.target}</small>
+          <b>{item.title}</b>
+          <small>{item.target}</small>
         </span>
-        <em>
-          {[r.category, r.subcategory].filter(Boolean).join(" / ") ||
-            kinds[r.kind]}
-        </em>
+        <em>{categoryName(item.category)}</em>
         <ArrowUpRight size={14} />
       </button>
       {children}
@@ -62,8 +114,8 @@ type Props = {
   items: Item[];
   page: string;
   reload: () => Promise<void>;
-  launch: (r: Item, action?: string) => void;
-  notify: (s: string) => void;
+  launch: (item: Item, action?: string) => void;
+  notify: (message: string) => void;
 };
 export default function Catalog({
   items,
@@ -72,7 +124,6 @@ export default function Catalog({
   launch,
   notify,
 }: Props) {
-  const [tools, found] = useState<string[][]>([]);
   const base: Kind =
     page === "projects"
       ? "project"
@@ -81,49 +132,70 @@ export default function Catalog({
         : page === "tools"
           ? "app"
           : "file";
-  const [draft, set] = useState<Item | null>(null);
-  const [error, fail] = useState("");
-  const [q, query] = useState("");
-  const [group, filter] = useState("");
-  const [limit, more] = useState(40);
-  const [missing, mark] = useState<number[]>([]);
-  const modal = useRef<HTMLDialogElement>(null);
-  const list = items.filter(
+  const [draft, setDraft] = useState<Item | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [limit, setLimit] = useState(40);
+  const [addKind, setAddKind] = useState<Kind>("file");
+  const [tools, setTools] = useState<string[][]>([]);
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem("codepivot.toolsView") === "list"
+        ? "list"
+        : "grid";
+    } catch {
+      return "grid";
+    }
+  });
+  const [optimistic, setOptimistic] = useState<Item[] | null>(null);
+  const [sorting, setSorting] = useState(false);
+  const [importingBookmarks, setImportingBookmarks] = useState(false);
+  const [missing, setMissing] = useState<number[]>([]);
+  const list = (optimistic || items).filter(
     (r) =>
       page === "resources" ||
       r.kind === base ||
       (base === "app" && r.kind === "command"),
   );
-  const results = search(
-    list.filter((r) => !group || r.category === group),
-    q,
+  const filtered = list.filter(
+    (r) => !category || categoryName(r.category) === category,
   );
+  const results =
+    page === "websites" && !query.trim()
+      ? websiteSort(filtered)
+      : search(filtered, query);
   const shown = results.slice(0, limit);
-  const ids = shown.map((x) => x.id + ":" + x.updatedAt).join();
+  const categories = [
+    ...new Set(list.map((r) => categoryName(r.category))),
+  ].sort((a, b) => a.localeCompare(b, "zh-CN"));
+  const groups =
+    page === "tools" || page === "websites"
+      ? [...new Set(shown.map((r) => categoryName(r.category)))]
+      : [""];
+  const ids = shown.map((r) => r.id + ":" + r.target).join();
   useEffect(() => {
+    setLimit(40);
+  }, [query, category]);
+  useEffect(() => {
+    if (!desktop) return;
     let alive = true;
     void Promise.all(
       shown
-        .filter((x) => x.kind !== "web")
-        .map(async (x) =>
-          (await call<string>("inspect_path", { path: x.target }).catch(
-            () => "missing",
+        .filter((r) => r.kind !== "web")
+        .map(async (r) =>
+          (await call<string>("inspect_path", { path: r.target }).catch(
+            () => "unknown",
           )) === "missing"
-            ? x.id
+            ? r.id
             : 0,
         ),
-    ).then((v) => {
-      if (alive) mark(v);
+    ).then((ids) => {
+      if (alive) setMissing(ids);
     });
     return () => {
       alive = false;
     };
-  }, [ids, items]);
-  useEffect(() => {
-    if (draft) modal.current?.showModal();
-    else modal.current?.close();
-    fail("");
-  }, [!!draft]);
+  }, [ids]);
   useEffect(() => {
     if (!desktop) return;
     const sub = getCurrentWebview().onDragDropEvent(async ({ payload }) => {
@@ -132,15 +204,25 @@ export default function Catalog({
         notify("请每次拖入一个文件或目录");
         return;
       }
+      if (base === "web") {
+        notify("请通过添加网站填写网址");
+        return;
+      }
       const target = payload.paths[0];
       try {
         const kind = await call<Kind>("inspect_path", { path: target });
-        if (kind in kinds)
-          set({
-            ...fresh(kind === "folder" && base === "project" ? base : kind),
-            target,
-            title: target.split("\\").pop() || "",
-          });
+        if (!(kind in kinds)) {
+          notify("目标不存在，请检查路径");
+          return;
+        }
+        const chosen =
+          base === "project" ? "project" : base === "app" ? "app" : kind;
+        setDraft({
+          ...fresh(chosen),
+          target,
+          title: suggestedName(target, chosen),
+          category: category || "",
+        });
       } catch (e) {
         notify(readableError(e));
       }
@@ -148,18 +230,59 @@ export default function Catalog({
     return () => {
       void sub.then((fn) => fn());
     };
-  }, [base]);
+  }, [base, category]);
   async function save(item: Item) {
-    try {
-      await call("save_resource", {
-        resource: { ...item, initials: await initials(item.title) },
+    const updated = {
+      ...item,
+      title: item.title.trim(),
+      target: item.target.trim(),
+      initials: await initials(item.title.trim()),
+    };
+    if (item.id && ["project", "web", "app", "command"].includes(item.kind))
+      await call("patch_resource", {
+        id: item.id,
+        changes: formPatch(updated),
       });
-      await reload();
-      set(null);
-      notify("已保存");
-    } catch (e) {
-      (draft ? fail : notify)(readableError(e));
+    else await call("save_resource", { resource: updated });
+    setDraft(null);
+    notify("已保存");
+    await reload().catch((e) =>
+      notify("已保存，但刷新失败，" + readableError(e)),
+    );
+  }
+  async function importBookmarks(bookmarks: BrowserBookmark[]) {
+    let imported = 0;
+    let failed = 0;
+    for (const bookmark of bookmarks) {
+      try {
+        const item = {
+          ...fresh("web"),
+          title:
+            bookmark.title.trim() ||
+            (() => {
+              try {
+                return new URL(bookmark.url).hostname.replace(/^www\./i, "");
+              } catch {
+                return bookmark.url;
+              }
+            })(),
+          target: bookmark.url,
+          category: bookmark.category,
+          initials: await initials(bookmark.title),
+        };
+        await call("save_resource", { resource: item });
+        imported++;
+      } catch {
+        failed++;
+      }
     }
+    await reload();
+    setImportingBookmarks(false);
+    notify(
+      failed
+        ? `已导入 ${imported} 个，${failed} 个失败`
+        : `已导入 ${imported} 个网站收藏`,
+    );
   }
   async function remove(item: Item) {
     if (
@@ -175,63 +298,319 @@ export default function Catalog({
     try {
       await call("remove_resource", { id: item.id });
       await reload();
-      set(null);
+      notify("已移除");
     } catch (e) {
-      fail(readableError(e));
+      notify(readableError(e));
     }
   }
-  function field(key: keyof Item, label: string, pick?: "file" | "folder") {
-    if (!draft) return null;
+  async function move(item: Item, direction: number) {
+    const peers = websiteSort(
+      list.filter(
+        (r) =>
+          r.kind === "web" &&
+          categoryName(r.category) === categoryName(item.category),
+      ),
+    );
+    const index = peers.findIndex((r) => r.id === item.id),
+      other = peers[index + direction];
+    if (!other || sorting) return;
+    setSorting(true);
+    setOptimistic(
+      items.map((r) =>
+        r.id === item.id
+          ? { ...r, websiteOrder: other.websiteOrder }
+          : r.id === other.id
+            ? { ...r, websiteOrder: item.websiteOrder }
+            : r,
+      ),
+    );
+    try {
+      await call("reorder_website", {
+        id: item.id,
+        direction,
+        neighbor: other.id,
+      });
+      notify("顺序已保存");
+      await reload().catch((e) =>
+        notify("顺序已保存，但刷新失败，" + readableError(e)),
+      );
+    } catch (e) {
+      notify("排序未完成，已恢复原顺序。" + readableError(e));
+    } finally {
+      setOptimistic(null);
+      setSorting(false);
+    }
+  }
+  function menu(item: Item) {
     return (
-      <label>
-        {label}
-        <span className="input-group">
-          <input
-            value={String(draft[key])}
-            onChange={(e) => set({ ...draft, [key]: e.target.value })}
-          />
-          {pick && (
-            <button
-              type="button"
-              className="button"
-              onClick={async () => {
-                try {
-                  const path = await open({
-                    directory: pick === "folder",
-                    multiple: false,
-                  });
-                  if (path)
-                    set({
-                      ...draft,
-                      [key]: path,
-                      title:
-                        draft.title ||
-                        (key === "target" ? path.split("\\").pop() || "" : ""),
-                    });
-                } catch (e) {
-                  fail(readableError(e));
-                }
-              }}
-            >
-              选择
+      <details
+        className="entry-menu"
+        onToggle={positionMenu}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+            e.currentTarget.open = false;
+        }}
+      >
+        <summary title="更多操作" aria-label={"更多操作 " + item.title}>
+          <MoreHorizontal size={18} />
+        </summary>
+        <div
+          className="entry-menu-items"
+          onClick={(e) => {
+            e.currentTarget.closest("details")?.removeAttribute("open");
+          }}
+        >
+          <button onClick={() => launch(item)}>打开</button>
+          <button onClick={() => setDraft(item)}>编辑</button>
+          <button
+            onClick={() =>
+              void navigator.clipboard.writeText(item.target).then(
+                () => notify("已复制路径或网址"),
+                () => notify("无法访问剪贴板"),
+              )
+            }
+          >
+            复制{item.kind === "web" ? "网址" : "路径"}
+          </button>
+          {item.kind !== "web" && (
+            <button onClick={() => launch(item, "locate")}>
+              在资源管理器中定位
             </button>
           )}
-        </span>
-      </label>
+          {item.kind === "project" && item.terminal && (
+            <button onClick={() => launch(item, "terminal")}>打开终端</button>
+          )}
+          {item.kind === "project" && item.site && (
+            <button onClick={() => launch(item, "site")}>打开常用网站</button>
+          )}
+          <button
+            onClick={() =>
+              void call("patch_resource", {
+                id: item.id,
+                changes: { favorite: !item.favorite },
+              })
+                .then(reload)
+                .then(() => notify(item.favorite ? "已取消收藏" : "已收藏"))
+                .catch((e) => notify(readableError(e)))
+            }
+          >
+            {item.favorite ? "取消收藏" : "收藏"}
+          </button>
+          <button
+            onClick={() =>
+              setDraft({ ...item, id: 0, title: item.title + " 副本" })
+            }
+          >
+            创建副本
+          </button>
+          <button className="danger" onClick={() => void remove(item)}>
+            移除入口
+          </button>
+        </div>
+      </details>
+    );
+  }
+  function controls(item: Item) {
+    const peers = websiteSort(
+      list.filter(
+        (r) =>
+          r.kind === "web" &&
+          categoryName(r.category) === categoryName(item.category),
+      ),
+    );
+    const index = peers.findIndex((r) => r.id === item.id);
+    return (
+      <>
+        {missing.includes(item.id) && (
+          <span className="danger entry-status">已失效</span>
+        )}
+        {item.favorite && (
+          <Star size={14} className="favorite-mark" fill="currentColor" />
+        )}
+        {page === "websites" && !query.trim() && (
+          <span className="order-buttons">
+            <button
+              title="上移"
+              aria-label={"上移 " + item.title}
+              disabled={sorting || index <= 0}
+              onClick={() => void move(item, -1)}
+            >
+              <ArrowUp size={16} />
+            </button>
+            <button
+              title="下移"
+              aria-label={"下移 " + item.title}
+              disabled={sorting || index === peers.length - 1}
+              onClick={() => void move(item, 1)}
+            >
+              <ArrowDown size={16} />
+            </button>
+          </span>
+        )}
+        {menu(item)}
+      </>
     );
   }
   return (
     <section className="surface library">
+      <div className="tools-bar catalog-toolbar">
+        <input
+          placeholder="搜索名称、拼音、路径、标签"
+          aria-label="筛选资源"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label="筛选分类"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          <option value="">全部分类</option>
+          {categories.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+        {page === "tools" && (
+          <div className="segmented view-switch" aria-label="展示方式">
+            {[
+              { value: "grid", label: "分类网格", Icon: LayoutGrid },
+              { value: "list", label: "紧凑列表", Icon: List },
+            ].map(({ value, label, Icon }) => (
+              <button
+                key={value}
+                title={label}
+                aria-label={label}
+                aria-pressed={view === value}
+                className={view === value ? "selected" : ""}
+                onClick={() => {
+                  setView(value);
+                  try {
+                    localStorage.setItem("codepivot.toolsView", value);
+                  } catch {
+                    notify("显示方式已切换，本次无法记住选择");
+                  }
+                }}
+              >
+                <Icon size={16} />
+              </button>
+            ))}
+          </div>
+        )}
+        {page === "websites" && (
+          <button
+            className="button"
+            onClick={() => setImportingBookmarks(true)}
+          >
+            导入浏览器收藏
+          </button>
+        )}
+        {page === "resources" && (
+          <select
+            aria-label="添加类型"
+            value={addKind}
+            onChange={(e) => setAddKind(e.target.value as Kind)}
+          >
+            {Object.entries(kinds).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          className="button primary"
+          onClick={() =>
+            setDraft({
+              ...fresh(page === "resources" ? addKind : base),
+              category: category || "",
+            })
+          }
+        >
+          ＋ 添加
+          {page === "resources"
+            ? "资源"
+            : page === "tools"
+              ? "Agent 工具"
+              : kinds[base]}
+        </button>
+      </div>
+      {!results.length && (
+        <p className="blank">
+          {query || category ? "没有匹配项" : "点击添加，整理你的常用入口"}
+        </p>
+      )}
+      {groups.map((name) => {
+        const entries = name
+          ? shown.filter((r) => categoryName(r.category) === name)
+          : shown;
+        return (
+          <section
+            key={name}
+            className="catalog-group"
+            aria-label={name || "资源列表"}
+          >
+            {name && (
+              <h2 className="category-heading">
+                {name}
+                <small>
+                  {
+                    filtered.filter((r) => categoryName(r.category) === name)
+                      .length
+                  }
+                </small>
+              </h2>
+            )}
+            <div
+              className={
+                page === "tools" && view === "grid" ? "app-grid" : "entry-list"
+              }
+            >
+              {entries.map((item) =>
+                page === "tools" && view === "grid" ? (
+                  <article
+                    key={item.id}
+                    className="app-card"
+                    onContextMenu={contextMenu}
+                  >
+                    <button
+                      className="app-launch"
+                      title={item.title + "\n" + item.target}
+                      onClick={() => launch(item)}
+                    >
+                      <ResourceIcon path={item.target} name={item.title} />
+                      <strong>{item.title}</strong>
+                    </button>
+                    <div className="card-actions">{controls(item)}</div>
+                  </article>
+                ) : (
+                  <Row key={item.id} item={item} launch={() => launch(item)}>
+                    {controls(item)}
+                  </Row>
+                ),
+              )}
+            </div>
+          </section>
+        );
+      })}
+      {limit < results.length && (
+        <button
+          className="button load-more"
+          onClick={() => setLimit(limit + 40)}
+        >
+          加载更多
+        </button>
+      )}
       {page === "tools" && (
         <details className="usage">
-          <summary>查找开发工具 · 仅检查路径，不执行程序或读取配置</summary>
+          <summary>查找 Agent 工具</summary>
+          <p>仅检查 PATH 和安装目录，不执行程序或读取配置。</p>
           <button
             className="button"
             onClick={() =>
               void call<string[][]>("detect_tools")
-                .then((v) => {
-                  found(v);
-                  if (!v.length) notify("未发现工具，请手动添加");
+                .then((value) => {
+                  setTools(value);
+                  if (!value.length) notify("未发现工具，请手动添加");
                 })
                 .catch((e) => notify(readableError(e)))
             }
@@ -239,213 +618,49 @@ export default function Catalog({
             探测 PATH 和安装目录
           </button>
           {tools.map(([name, target]) => (
-            <div key={name} className="tools-bar">
+            <div className="tools-bar" key={name}>
               <b>{name}</b>
-              <small>{target}</small>
-              {target.toLowerCase().endsWith(".exe") ? (
+              <small className="detected-path" title={target}>
+                {target}
+              </small>
+              {/\.(exe|lnk)$/i.test(target) ? (
                 <button
                   className="button"
-                  onClick={() => set({ ...fresh("app"), title: name, target })}
+                  onClick={() =>
+                    setDraft({
+                      ...fresh("app"),
+                      title: suggestedName(target, "app") || name,
+                      target,
+                    })
+                  }
                 >
-                  配置启动
+                  添加入口
                 </button>
               ) : (
-                <small>脚本入口，请手选可执行程序</small>
+                <small>脚本入口，请选择其程序或快捷方式</small>
               )}
             </div>
           ))}
         </details>
       )}
-      <div className="tools-bar">
-        <input
-          placeholder="搜索名称、拼音、路径、标签"
-          aria-label="筛选资源"
-          value={q}
-          onChange={(e) => query(e.target.value)}
+      {draft && (
+        <ResourceEditor
+          key={draft.id + ":" + draft.kind}
+          item={draft}
+          items={items}
+          onSave={save}
+          onClose={() => setDraft(null)}
         />
-        <select
-          aria-label="分类"
-          value={group}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="">全部分类</option>
-          {[...new Set(list.map((x) => x.category).filter(Boolean))].map(
-            (s) => (
-              <option key={s}>{s}</option>
-            ),
-          )}
-        </select>
-        <button className="button primary" onClick={() => set(fresh(base))}>
-          ＋ 添加{kinds[base] === "文件" ? "资源" : kinds[base]}
-        </button>
-      </div>
-      {!results.length && (
-        <p className="blank">
-          {q || group ? "没有匹配项" : "点击添加，或将文件和目录拖入窗口"}
-        </p>
       )}
-      {shown.map((r) => (
-        <Row key={r.id} item={r} launch={() => launch(r)}>
-          {missing.includes(r.id) && <strong className="danger">已失效</strong>}
-          {r.kind === "project" && r.terminal && (
-            <button onClick={() => launch(r, "terminal")}>终端</button>
-          )}
-          {r.kind === "project" && r.site && (
-            <button onClick={() => launch(r, "site")}>网站</button>
-          )}
-          <button
-            aria-label="收藏"
-            aria-pressed={r.favorite}
-            onClick={() => void save({ ...r, favorite: !r.favorite })}
-          >
-            <Star size={16} fill={r.favorite ? "currentColor" : "none"} />
-          </button>
-          <button
-            aria-label="复制地址"
-            onClick={() =>
-              void navigator.clipboard.writeText(r.target).then(
-                () => notify("已复制"),
-                () => notify("无法访问剪贴板"),
-              )
-            }
-          >
-            <Copy size={15} />
-          </button>
-          {r.kind !== "web" && (
-            <button onClick={() => launch(r, "locate")}>定位</button>
-          )}
-          <button onClick={() => set(r)}>编辑</button>
-        </Row>
-      ))}
-      {limit < results.length && (
-        <button className="button" onClick={() => more(limit + 40)}>
-          加载更多
-        </button>
+      {importingBookmarks && (
+        <BrowserBookmarkImport
+          existingUrls={items
+            .filter((item) => item.kind === "web")
+            .map((item) => item.target)}
+          onImport={importBookmarks}
+          onClose={() => setImportingBookmarks(false)}
+        />
       )}
-      <dialog className="editor" ref={modal} onCancel={() => set(null)}>
-        {draft && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void save(draft);
-            }}
-          >
-            <h2>{draft.id ? "编辑入口" : "添加入口"}</h2>
-            <label>
-              类型
-              <select
-                value={draft.kind}
-                onChange={(e) =>
-                  set({
-                    ...fresh(e.target.value as Kind),
-                    id: draft.id,
-                    title: draft.title,
-                    category: draft.category,
-                  })
-                }
-              >
-                {Object.entries(kinds).map(([v, n]) => (
-                  <option key={v} value={v}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {field("title", "名称")}
-            {field(
-              "target",
-              draft.kind === "web" ? "网址（HTTP / HTTPS）" : "目标路径",
-              draft.kind === "web"
-                ? undefined
-                : ["project", "folder"].includes(draft.kind)
-                  ? "folder"
-                  : "file",
-            )}
-            {draft.kind === "project" && (
-              <>
-                {field("program", "IDE 程序（可选）", "file")}
-                {field("terminal", "终端程序（可选）", "file")}
-                {field("site", "常用网址")}
-              </>
-            )}
-            {draft.kind === "web" &&
-              field("program", "浏览器（留空使用系统默认）", "file")}
-            {["command", "app"].includes(draft.kind) && (
-              <>
-                {field("cwd", "工作目录（必选）", "folder")}
-                <label>
-                  启动参数，每行一个
-                  <textarea
-                    value={draft.args.join("\n")}
-                    onChange={(e) =>
-                      set({
-                        ...draft,
-                        args: e.target.value ? e.target.value.split("\n") : [],
-                      })
-                    }
-                  />
-                </label>
-                <p>
-                  仅启动可信程序。外部应用可能拥有当前用户权限，工作目录不能限制其访问范围。
-                </p>
-              </>
-            )}
-            <div className="pair">
-              {field("category", "分类")}
-              {field("subcategory", "子分类")}
-              {field("tags", "标签")}
-              {field("aliases", "别名")}
-            </div>
-            {field("note", "备注")}
-            <label>
-              排序值（较小优先）
-              <input
-                type="number"
-                value={draft.sortOrder}
-                onChange={(e) =>
-                  set({ ...draft, sortOrder: Number(e.target.value) })
-                }
-              />
-            </label>
-            <small>以下内容均以明文保存，请勿填写凭据。文件只记录路径。</small>
-            {error && (
-              <p role="alert" className="danger">
-                {error}
-              </p>
-            )}
-            <div className="tools-bar">
-              {!!draft.id && (
-                <>
-                  <button
-                    type="button"
-                    className="button danger"
-                    onClick={() => void remove(draft)}
-                  >
-                    移除
-                  </button>
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() =>
-                      set({ ...draft, id: 0, title: draft.title + " 副本" })
-                    }
-                  >
-                    创建副本
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                className="button"
-                onClick={() => set(null)}
-              >
-                取消
-              </button>
-              <button className="button primary">保存</button>
-            </div>
-          </form>
-        )}
-      </dialog>
     </section>
   );
 }

@@ -1,22 +1,14 @@
 import { useEffect, useState } from "react";
 import { call, desktop } from "../services/api";
 import { readableError } from "../utils";
-import type { Item } from "../catalog";
 import { open } from "@tauri-apps/plugin-dialog";
 type Entry = [number, string, string];
-const labels = { workspace: "工作区", secret: "加密密钥", snippet: "普通片段" };
-export default function Desk({
-  items,
-  reload,
-}: {
-  items: Item[];
-  reload: () => Promise<void>;
-}) {
-  const [kind, choose] = useState<keyof typeof labels>("workspace");
+const labels = { secret: "加密密钥", snippet: "普通片段" };
+export default function Desk() {
+  const [kind, choose] = useState<keyof typeof labels>("secret");
   const [list, show] = useState<Entry[]>([]);
   const [name, title] = useState("");
   const [value, set] = useState("");
-  const [ids, select] = useState<number[]>([]);
   const [msg, report] = useState("");
   const [secret, display] = useState<[number, string]>();
   const [busy, wait] = useState(false);
@@ -49,15 +41,11 @@ export default function Desk({
     }
   }
   async function add() {
-    await call("add_entry", {
-      kind,
-      name,
-      value: kind === "workspace" ? JSON.stringify(ids) : value,
-    });
+    await call("add_entry", { kind, name, value });
     set("");
     title("");
-    select([]);
     await load();
+    report("已保存");
   }
   async function act([id, name, type]: Entry, action: string) {
     if (
@@ -79,51 +67,25 @@ export default function Desk({
       display([id, text]);
       return;
     }
-    if (type === "snippet") {
-      await navigator.clipboard.writeText(text);
-      report("已复制片段");
-      return;
-    }
-    const sequence = (JSON.parse(text) as number[]).map((n) =>
-      items.find((x) => x.id === n),
-    );
-    if (
-      !window.confirm(
-        "按顺序启动以下入口？外部程序拥有当前用户权限。\n" +
-          sequence
-            .map((r) => (r ? r.title + " · " + r.target : "入口已移除，将跳过"))
-            .join("\n"),
-      )
-    )
-      return;
-    const failed: string[] = [];
-    for (const item of sequence) {
-      if (!item) continue;
-      try {
-        await call("open_resource", { id: item.id, action: "open" });
-      } catch {
-        failed.push(item.title);
-      }
-    }
-    await reload();
-    report(failed.length ? "启动失败：" + failed.join("、") : "工作区已启动");
+    await navigator.clipboard.writeText(text);
+    report("已复制片段");
   }
   return (
-    <section className="surface library">
+    <section className="surface library" aria-label="保险箱">
       <div className="tools-bar">
-        {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
+        {(Object.keys(labels) as (keyof typeof labels)[]).map((key) => (
           <button
-            key={k}
-            className={"button " + (kind === k ? "primary" : "")}
+            key={key}
+            className={"button " + (kind === key ? "primary" : "")}
             onClick={() => {
-              choose(k);
+              choose(key);
               set("");
               title("");
               display(undefined);
               report("");
             }}
           >
-            {labels[k]}
+            {labels[key]}
           </button>
         ))}
       </div>
@@ -143,24 +105,7 @@ export default function Desk({
             value={name}
             onChange={(e) => title(e.target.value)}
           />
-          {kind === "workspace" ? (
-            <select
-              aria-label="添加动作"
-              value=""
-              onChange={(e) => select([...ids, Number(e.target.value)])}
-            >
-              <option value="" disabled>
-                依次选择启动入口
-              </option>
-              {items
-                .filter((i) => !ids.includes(i.id))
-                .map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.title}
-                  </option>
-                ))}
-            </select>
-          ) : kind === "secret" ? (
+          {kind === "secret" ? (
             <input
               required
               type="password"
@@ -181,38 +126,24 @@ export default function Desk({
             保存
           </button>
         </div>
-        {kind === "workspace" ? (
-          ids.map((id) => (
-            <button
-              key={id}
-              type="button"
-              className="button"
-              onClick={() => select(ids.filter((i) => i !== id))}
-            >
-              {items.find((i) => i.id === id)?.title} ×
-            </button>
-          ))
-        ) : (
-          <small>
-            {kind === "secret"
-              ? "复制后请保持应用运行 25 秒，剪贴板历史可能保留副本。仅当前 Windows 用户可解密。同一用户下的其他程序仍有访问风险。"
-              : "普通片段不会加密，请勿填写敏感信息。"}
-          </small>
-        )}
+        <small>
+          {kind === "secret"
+            ? "复制后请保持应用运行 25 秒，剪贴板历史可能保留副本。仅当前 Windows 用户可解密。同一用户下的其他程序仍有访问风险。"
+            : "普通片段不会加密，请勿填写敏感信息。"}
+        </small>
       </form>
       {list
-        .filter((r) => r[2] === kind)
-        .map((r) => (
-          <div className="tools-bar" key={r[0]}>
-            <b>{r[1]}</b>
+        .filter((entry) => entry[2] === kind)
+        .map((entry) => (
+          <div className="tools-bar vault-row" key={entry[0]}>
+            <b>{entry[1]}</b>
             {kind === "secret" && (
               <>
-                <span style={{ overflowWrap: "anywhere" }}>
-                  {secret?.[0] === r[0] ? secret[1] : "••••••••"}
-                </span>
+                <span>{secret?.[0] === entry[0] ? secret[1] : "••••••••"}</span>
                 <button
                   className="button"
-                  onClick={() => void run(() => act(r, "reveal"))}
+                  disabled={busy}
+                  onClick={() => void run(() => act(entry, "reveal"))}
                 >
                   显示 12 秒
                 </button>
@@ -222,14 +153,15 @@ export default function Desk({
               className="button"
               disabled={busy}
               onClick={() =>
-                void run(() => act(r, kind === "secret" ? "copy" : "read"))
+                void run(() => act(entry, kind === "secret" ? "copy" : "read"))
               }
             >
-              {kind === "workspace" ? "启动" : "复制"}
+              复制
             </button>
             <button
               className="button danger"
-              onClick={() => void run(() => act(r, "remove"))}
+              disabled={busy}
+              onClick={() => void run(() => act(entry, "remove"))}
             >
               移除
             </button>

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import {
   Check,
   ChevronRight,
-  Command,
   FolderCode,
   Globe2,
   HardDrive,
@@ -40,10 +39,38 @@ const navigation = [
   { id: "resources", title: "资源库", icon: LayoutGrid },
   { id: "projects", title: "项目", icon: FolderCode },
   { id: "websites", title: "网站导航", icon: Globe2 },
-  { id: "tools", title: "工具与 Agent", icon: Terminal },
-  { id: "desk", title: "工作区与保险箱", icon: ShieldCheck },
+  { id: "tools", title: "Agent 工具", icon: Terminal },
+  { id: "desk", title: "保险箱", icon: ShieldCheck },
   { id: "storage", title: "空间分析", icon: HardDrive },
 ] as const;
+
+function CodePivotMark({ size = 24 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M5.5 5.5L11.5 12L5.5 18.5"
+        stroke="currentColor"
+        strokeWidth="2.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M11.5 12H18.2"
+        stroke="currentColor"
+        strokeWidth="2.7"
+        strokeLinecap="round"
+      />
+      <circle cx="18.5" cy="12" r="1.35" fill="#A9C0FF" />
+    </svg>
+  );
+}
+
 export default function App() {
   const [items, update] = useState<Item[]>([]);
   async function reload() {
@@ -77,7 +104,12 @@ export default function App() {
         .then((value) => {
           setInfo(value);
           setPrefs(value.preferences);
-          setPage(value.preferences.lastPage);
+          const requested = window.location.hash.slice(1);
+          setPage(
+            ([...navigation.map((n) => n.id), "settings"].includes(requested)
+              ? requested
+              : value.preferences.lastPage) as Page,
+          );
         })
         .catch((e) => setError(readableError(e)))
         .finally(() => setLoading(false));
@@ -133,8 +165,19 @@ export default function App() {
   }
   function navigate(next: Page) {
     setPage(next);
+    window.location.hash = next;
     if (!saving) void save({ ...prefs, lastPage: next }, false);
   }
+  useEffect(() => {
+    const sync = () => {
+      const next = window.location.hash.slice(1);
+      if ([...navigation.map((n) => n.id), "settings"].includes(next))
+        setPage(next as Page);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const title =
     page === "settings" ? "设置" : navigation.find((n) => n.id === page)?.title;
   return (
@@ -153,7 +196,7 @@ export default function App() {
           aria-label="CodePivot 首页"
         >
           <span className="brand-symbol">
-            <Command size={24} strokeWidth={2.4} />
+            <CodePivotMark />
           </span>
           <span>
             CodePivot<small>码枢 · 开发者工作台</small>
@@ -168,6 +211,8 @@ export default function App() {
               key={item.id}
               aria-current={page === item.id ? "page" : undefined}
               className={"nav-item " + (page === item.id ? "active" : "")}
+              title={item.title}
+              aria-label={item.title}
               onClick={() => navigate(item.id)}
             >
               <item.icon size={18} />
@@ -191,15 +236,14 @@ export default function App() {
         <div className="sidebar-bottom">
           <button
             className={"nav-item " + (page === "settings" ? "active" : "")}
+            title="设置"
+            aria-label="设置"
+            aria-current={page === "settings" ? "page" : undefined}
             onClick={() => navigate("settings")}
           >
             <SettingsIcon size={18} />
-            设置
+            <span>设置</span>
           </button>
-          <div className="version">
-            <span>CODEPIVOT</span>
-            <span>v{info?.version ?? "0.1.0"}</span>
-          </div>
         </div>
       </aside>
       <div className="workspace">
@@ -287,6 +331,8 @@ export default function App() {
                   launch={launch}
                   navigate={navigate}
                   shortcut={prefs.shortcut}
+                  reload={reload}
+                  notify={setToast}
                 />
               ) : page === "settings" ? (
                 <Settings
@@ -296,7 +342,7 @@ export default function App() {
                   save={save}
                 />
               ) : page === "desk" ? (
-                <Desk items={items} reload={reload} />
+                <Desk />
               ) : page === "storage" ? (
                 <Storage />
               ) : (

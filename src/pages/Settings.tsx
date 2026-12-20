@@ -162,6 +162,18 @@ export default function Settings({
           <ShieldCheck size={20} />
         </div>
       </section>
+      <section className="surface settings-section" aria-label="关于 CodePivot">
+        <h2>关于 CodePivot</h2>
+        <div className="setting-row">
+          <div>
+            <strong>CodePivot / 码枢</strong>
+            <p>本地优先的开发者工作台</p>
+          </div>
+          <span className="status-badge" aria-label="应用版本">
+            v{info?.version ?? "0.1.0"}
+          </span>
+        </div>
+      </section>
     </>
   );
 }
