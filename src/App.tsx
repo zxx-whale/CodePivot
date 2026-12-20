@@ -3,7 +3,6 @@ import {
   Check,
   ChevronRight,
   Command,
-  Folder,
   FolderCode,
   Globe2,
   HardDrive,
@@ -27,7 +26,11 @@ import {
   type Preferences,
 } from "./types";
 import { readableError } from "./utils";
-import Empty from "./components/Empty";
+import Catalog from "./pages/Catalog";
+import type { Item } from "./catalog";
+import { call } from "./services/api";
+import "./styles/library.css";
+import Storage from "./pages/Storage";
 import CommandPanel from "./components/CommandPanel";
 import Home from "./pages/Home";
 import Settings from "./pages/Settings";
@@ -40,6 +43,23 @@ const navigation = [
   { id: "storage", title: "空间分析", icon: HardDrive },
 ] as const;
 export default function App() {
+  const [items, update] = useState<Item[]>([]);
+  async function reload() {
+    update(await call<Item[]>("resources"));
+  }
+  useEffect(() => {
+    if (desktop) void reload().catch((e) => setError(readableError(e)));
+  }, []);
+  async function launch(r: Item, action = "open") {
+    try {
+      await call("open_resource", { id: r.id, action });
+      setPanel(false);
+      await reload();
+    } catch (e) {
+      setPanel(false);
+      setError(readableError(e));
+    }
+  }
   const [page, setPage] = useState<Page>("home");
   const [prefs, setPrefs] = useState(defaultPreferences);
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -250,15 +270,20 @@ export default function App() {
                 {page === "home" && (
                   <button
                     className="button primary"
-                    onClick={() => navigate("settings")}
+                    onClick={() => navigate("resources")}
                   >
                     <Plus size={16} />
-                    设置工作台
+                    管理资源
                   </button>
                 )}
               </div>
               {page === "home" ? (
-                <Home navigate={navigate} shortcut={prefs.shortcut} />
+                <Home
+                  items={items}
+                  launch={launch}
+                  navigate={navigate}
+                  shortcut={prefs.shortcut}
+                />
               ) : page === "settings" ? (
                 <Settings
                   info={info}
@@ -266,24 +291,28 @@ export default function App() {
                   saving={saving}
                   save={save}
                 />
+              ) : page === "storage" ? (
+                <Storage />
               ) : (
-                <section className="surface">
-                  <Empty
-                    title={
-                      page === "storage"
-                        ? "空间分析将在下一阶段接入"
-                        : "工作台骨架已就绪"
-                    }
-                    text="当前阶段验证应用启动、主题和数据持久化。业务功能按里程碑接入，此页暂无实际业务操作。"
-                    icon={page === "storage" ? HardDrive : Folder}
-                  />
-                </section>
+                <Catalog
+                  key={page}
+                  items={items}
+                  page={page}
+                  reload={reload}
+                  launch={launch}
+                  notify={setToast}
+                />
               )}
             </>
           )}
         </main>
       </div>
-      <CommandPanel open={panel} onClose={() => setPanel(false)} />
+      <CommandPanel
+        items={items}
+        launch={launch}
+        open={panel}
+        onClose={() => setPanel(false)}
+      />
       {toast && (
         <div className="toast" role="status">
           <Check size={16} />

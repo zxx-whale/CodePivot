@@ -1,5 +1,7 @@
 mod data;
 mod db;
+mod resources;
+mod storage;
 mod window;
 use data::Result;
 use db::Preferences;
@@ -45,7 +47,7 @@ fn info(state: &AppState) -> Result<AppInfo> {
     let conn = state.conn.lock().map_err(|_| "数据库暂不可用")?;
     Ok(AppInfo {
         data_dir: state.root.display().to_string(),
-        db_version: 1,
+        db_version: 2,
         version: env!("CARGO_PKG_VERSION").into(),
         preferences: db::preferences(&conn)?,
         shortcut_error: state
@@ -113,7 +115,8 @@ fn save_window(w: &tauri::WebviewWindow) {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            reveal(app)
+            let handle = app.clone();
+            std::thread::spawn(move || reveal(&handle));
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(
@@ -132,7 +135,19 @@ pub fn run() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![app_info, save_preferences])
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            save_preferences,
+            resources::resources,
+            resources::save_resource,
+            resources::remove_resource,
+            resources::open_resource,
+            resources::inspect_path,
+            resources::detect_tools,
+            storage::disks,
+            storage::scan,
+            storage::scan_control
+        ])
         .setup(|app| {
             let init = || -> Result<(PathBuf, rusqlite::Connection, Preferences)> {
                 let root = data::resolve()?;

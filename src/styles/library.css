@@ -1,0 +1,132 @@
+.tools-bar,
+.res-row,
+.res-main,
+.input-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tools-bar {
+  padding: 16px;
+  flex-wrap: wrap;
+}
+.tools-bar input,
+.res-main,
+.res-main span,
+.input-group input {
+  flex: 1;
+  min-width: 0;
+}
+.library :is(input, textarea, select),
+.tools-bar select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 10px;
+  border-radius: 6px;
+  min-width: 0;
+}
+.res-row {
+  border-top: 1px solid var(--border);
+  padding: 6px 16px;
+  gap: 5px;
+}
+.res-row:hover,
+.res-row.chosen {
+  background: var(--accent-soft);
+}
+.res-row button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  padding: 7px 4px;
+  font-size: 12px;
+}
+.res-row button:hover,
+.res-row button[aria-pressed="true"],
+.res-main svg {
+  color: var(--accent);
+}
+.res-main {
+  text-align: left;
+}
+.res-main :is(b, small, em) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.res-main b {
+  font-size: 14px;
+  color: var(--text);
+  margin-bottom: 3px;
+}
+.res-main small {
+  font-size: 12px;
+}
+.res-main em {
+  font-style: normal;
+  max-width: 22%;
+}
+.blank {
+  padding: 48px 15px;
+  text-align: center;
+  color: var(--muted);
+}
+.editor {
+  margin: auto;
+  width: min(510px, 90vw);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  color: var(--text);
+  background: var(--surface);
+  max-height: 88vh;
+}
+.editor::backdrop {
+  background: #12182660;
+}
+.editor form,
+.editor label {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.editor label {
+  gap: 4px;
+  font-weight: 500;
+  font-size: 13px;
+}
+.editor .tools-bar {
+  padding: 10px 0 0;
+  justify-content: flex-end;
+}
+.editor small,
+.editor p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.danger {
+  color: var(--danger) !important;
+}
+.matches {
+  overflow: auto;
+  max-height: 38vh;
+}
+.usage {
+  padding: 15px 20px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}
+.usage progress {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  accent-color: var(--accent);
+}

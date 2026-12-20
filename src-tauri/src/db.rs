@@ -56,7 +56,7 @@ pub fn open(root: &Path) -> Result<Connection> {
     let version: i32 = conn
         .pragma_query_value(None, "user_version", |r| r.get(0))
         .map_err(|_| "数据库版本读取失败")?;
-    if version > 1 {
+    if version > 2 {
         return Err("数据库来自更新的应用版本，请使用新版 CodePivot".into());
     }
     if version == 0 {
@@ -64,6 +64,25 @@ pub fn open(root: &Path) -> Result<Connection> {
         tx.execute_batch(include_str!("../migrations/001.sql"))
             .map_err(|_| "数据库迁移失败")?;
         tx.commit().map_err(|_| "数据库事务提交失败")?;
+    }
+    if version == 1 {
+        let dest = root.join("backups").join(format!(
+            "before-v2-{}.db",
+            std::time::UNIX_EPOCH
+                .elapsed()
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        conn.execute("VACUUM INTO ?1", [dest.to_string_lossy().as_ref()])
+            .map_err(|_| "升级前备份失败")?;
+    }
+    if version < 2 {
+        conn.execute_batch(concat!(
+            "BEGIN IMMEDIATE;",
+            include_str!("../migrations/002.sql"),
+            "COMMIT;"
+        ))
+        .map_err(|_| "资源数据库升级失败")?;
     }
     Ok(conn)
 }
@@ -104,7 +123,7 @@ mod tests {
         assert_eq!(
             c.pragma_query_value(None, "user_version", |r| r.get::<_, i32>(0))
                 .unwrap(),
-            1
+            2
         );
         c.execute("CREATE VIRTUAL TABLE temp.test_fts USING fts5(text)", [])
             .unwrap();

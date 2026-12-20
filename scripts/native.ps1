@@ -6,8 +6,8 @@ $env:CODEPIVOT_DATA_DIR=(New-Item -ItemType Directory -Path "$dir/空白 数据"
 Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class WindowTest{[DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr hwnd);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);}'
 $app=Start-Process -FilePath $Exe -PassThru -WindowStyle Hidden
 try{
-for($i=0;$i -lt 50;$i++){Start-Sleep -Milliseconds 200;$app.Refresh();if($app.MainWindowHandle){break}}
-if($app.MainWindowTitle -notlike '*CodePivot*'){throw "没有码枢主窗口 $($app.MainWindowTitle)"}
+for($i=0;$i -lt 50;$i++){Start-Sleep -Milliseconds 200;$app.Refresh();if($app.MainWindowTitle -eq "CodePivot / 码枢"){break}}
+if($app.MainWindowTitle -ne 'CodePivot / 码枢'){throw "没有码枢主窗口 $($app.MainWindowTitle)"}
 $hwnd=$app.MainWindowHandle
 if(!(Test-Path "$env:CODEPIVOT_DATA_DIR/db/codepivot.db")){throw '数据库缺失'}
 Write-Output "PASS 窗口和独立数据库 $dir"

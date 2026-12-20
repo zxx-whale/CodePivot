@@ -1,3 +1,5 @@
+import { Row } from "./Catalog";
+import type { Item } from "../catalog";
 import {
   Activity,
   ArrowRight,
@@ -17,10 +19,19 @@ import type { Page } from "../types";
 export default function Home({
   navigate,
   shortcut,
+  items,
+  launch,
 }: {
   navigate: (page: Page) => void;
   shortcut: string;
+  items: Item[];
+  launch: (item: Item) => void;
 }) {
+  const favorites = items.filter((r) => r.favorite).slice(0, 5);
+  const recent = items
+    .filter((r) => r.lastUsedAt)
+    .sort((a, b) => b.lastUsedAt - a.lastUsedAt)
+    .slice(0, 8);
   const cards = [
     {
       title: "全部资源",
@@ -60,7 +71,17 @@ export default function Home({
               <card.icon size={18} />
             </span>
             <span className="metric-title">{card.title}</span>
-            <strong>—</strong>
+            <strong>
+              {
+                [
+                  items.length,
+                  items.filter((r) => r.kind === "project").length,
+                  items.filter((r) => r.kind === "web").length,
+                  items.filter((r) => ["app", "command"].includes(r.kind))
+                    .length,
+                ][i]
+              }
+            </strong>
             <small>
               {card.caption}
               <ArrowRight size={13} />
@@ -83,11 +104,17 @@ export default function Home({
               <ArrowRight size={14} />
             </button>
           </div>
-          <Empty
-            title="为常用资源留个位置"
-            text="收藏项目、目录和网站，下次打开更快一步。"
-            icon={Heart}
-          />
+          {favorites.length ? (
+            favorites.map((r) => (
+              <Row key={r.id} item={r} launch={() => launch(r)} />
+            ))
+          ) : (
+            <Empty
+              title="为常用资源留个位置"
+              text="收藏项目、目录和网站，下次打开更快一步。"
+              icon={Heart}
+            />
+          )}
           <div className="surface-footer">
             <Keyboard size={15} />
             <span>试试按下</span>
@@ -101,7 +128,7 @@ export default function Home({
               <Sparkles size={17} />
               开始使用
             </h2>
-            <span className="subtle-badge">M1 应用骨架</span>
+            <span className="subtle-badge">快速入口</span>
           </div>
           <div className="guide-content">
             <h3>一个入口，连接你的开发日常。</h3>
@@ -145,17 +172,22 @@ export default function Home({
             <Activity size={17} />
             最近使用
           </h2>
-          <span className="muted small">资源启动功能接入后展示真实记录</span>
+          <span className="muted small">按打开时间排序</span>
         </div>
-        <div className="table-head">
-          <span>资源名称</span>
-          <span>类型</span>
-          <span>最近打开</span>
-        </div>
-        <div className="recent-empty">
-          <FileText size={19} />
-          <span>还没有使用记录，去探索你的工作台吧。</span>
-        </div>
+        {recent.length ? (
+          recent.map((r) => (
+            <Row key={r.id} item={r} launch={() => launch(r)}>
+              <small>
+                {new Date(r.lastUsedAt * 1000).toLocaleDateString()}
+              </small>
+            </Row>
+          ))
+        ) : (
+          <div className="recent-empty">
+            <FileText size={19} />
+            <span>还没有使用记录，去探索你的工作台吧。</span>
+          </div>
+        )}
       </section>
       <div className="privacy-footer">
         <ShieldCheck size={13} />
