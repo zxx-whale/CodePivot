@@ -1,0 +1,26 @@
+[package]
+name = "codepivot-workbench"
+version = "0.1.0"
+description = "CodePivot / 码枢，本地优先的开发者工作台"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "codepivot"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+rfd = "0.15"
+
+[dev-dependencies]
+tempfile = "3"

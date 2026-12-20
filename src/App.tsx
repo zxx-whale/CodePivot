@@ -1,0 +1,295 @@
+import { useEffect, useState } from "react";
+import {
+  Check,
+  ChevronRight,
+  Command,
+  Folder,
+  FolderCode,
+  Globe2,
+  HardDrive,
+  Home as HomeIcon,
+  LayoutGrid,
+  LoaderCircle,
+  Monitor,
+  Plus,
+  Search,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  Terminal,
+  X,
+} from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
+import { api, desktop } from "./services/api";
+import {
+  defaultPreferences,
+  type AppInfo,
+  type Page,
+  type Preferences,
+} from "./types";
+import { readableError } from "./utils";
+import Empty from "./components/Empty";
+import CommandPanel from "./components/CommandPanel";
+import Home from "./pages/Home";
+import Settings from "./pages/Settings";
+const navigation = [
+  { id: "home", title: "工作台", icon: HomeIcon },
+  { id: "resources", title: "资源库", icon: LayoutGrid },
+  { id: "projects", title: "项目", icon: FolderCode },
+  { id: "websites", title: "网站导航", icon: Globe2 },
+  { id: "tools", title: "工具与 Agent", icon: Terminal },
+  { id: "storage", title: "空间分析", icon: HardDrive },
+] as const;
+export default function App() {
+  const [page, setPage] = useState<Page>("home");
+  const [prefs, setPrefs] = useState(defaultPreferences);
+  const [info, setInfo] = useState<AppInfo | null>(null);
+  const [loading, setLoading] = useState(desktop);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const [panel, setPanel] = useState(false);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (desktop)
+      void api
+        .info()
+        .then((value) => {
+          setInfo(value);
+          setPrefs(value.preferences);
+          setPage(value.preferences.lastPage);
+        })
+        .catch((e) => setError(readableError(e)))
+        .finally(() => setLoading(false));
+  }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = prefs.theme;
+    root.dataset.accent = prefs.accent;
+    root.dataset.compact = String(prefs.compact);
+    root.dataset.motion = prefs.reducedMotion ? "reduced" : "full";
+    root.dataset.contrast = prefs.highContrast ? "high" : "normal";
+  }, [prefs]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(""), 4000);
+    return () => clearTimeout(id);
+  }, [toast]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPanel((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", key);
+    const unlisten = desktop
+      ? listen("command-panel", () => setPanel(true))
+      : null;
+    return () => {
+      window.removeEventListener("keydown", key);
+      void unlisten?.then((fn) => fn());
+    };
+  }, []);
+  async function save(next: Preferences, notify = true) {
+    if (!desktop) {
+      setPrefs(next);
+      if (notify) setToast("预览设置仅本次有效，持久化请使用桌面应用");
+      return;
+    }
+    setSaving(true);
+    try {
+      const value = await api.savePreferences(next);
+      setInfo(value);
+      setPrefs(value.preferences);
+      if (notify) setToast("设置已保存");
+    } catch (e) {
+      setError(readableError(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+  function navigate(next: Page) {
+    setPage(next);
+    if (!saving) void save({ ...prefs, lastPage: next }, false);
+  }
+  const title =
+    page === "settings" ? "设置" : navigation.find((n) => n.id === page)?.title;
+  return (
+    <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        跳到主内容
+      </a>
+      <aside className="sidebar" aria-label="主导航">
+        <a
+          className="brand"
+          href="#"
+          onClick={(e) => {
+            e.preventDefault();
+            navigate("home");
+          }}
+          aria-label="CodePivot 首页"
+        >
+          <span className="brand-symbol">
+            <Command size={24} strokeWidth={2.4} />
+          </span>
+          <span>
+            CodePivot<small>码枢 · 开发者工作台</small>
+          </span>
+        </a>
+        <div className="sidebar-caption">
+          我的空间 <span>LOCAL</span>
+        </div>
+        <nav>
+          {navigation.map((item) => (
+            <button
+              key={item.id}
+              aria-current={page === item.id ? "page" : undefined}
+              className={"nav-item " + (page === item.id ? "active" : "")}
+              onClick={() => navigate(item.id)}
+            >
+              <item.icon size={18} />
+              <span>{item.title}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-note">
+          <ShieldCheck size={18} />
+          <strong>只属于你的工作台</strong>
+          <p>
+            资源与设置保存在本机
+            <br />
+            无需账号，无遥测
+          </p>
+          <span>
+            <i />
+            本地运行
+          </span>
+        </div>
+        <div className="sidebar-bottom">
+          <button
+            className={"nav-item " + (page === "settings" ? "active" : "")}
+            onClick={() => navigate("settings")}
+          >
+            <SettingsIcon size={18} />
+            设置
+          </button>
+          <div className="version">
+            <span>CODEPIVOT</span>
+            <span>v{info?.version ?? "0.1.0"}</span>
+          </div>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar">
+          <div className="breadcrumb">
+            我的空间
+            <ChevronRight size={13} />
+            <span>{title}</span>
+          </div>
+          <button className="global-search" onClick={() => setPanel(true)}>
+            <Search size={15} />
+            <span>搜索资源、项目、网站…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <span className="local-pill">
+            <i />
+            本地优先
+          </span>
+        </header>
+        <main id="main-content" tabIndex={-1}>
+          {!desktop && (
+            <div className="notice">
+              <Monitor size={16} />
+              浏览器界面预览。文件、数据库和系统能力仅在桌面应用中可用。
+            </div>
+          )}
+          {error && (
+            <div role="alert" className="notice error">
+              <span>{error}</span>
+              <button aria-label="关闭错误提示" onClick={() => setError("")}>
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          {info?.shortcutError && (
+            <div role="alert" className="notice error">
+              {info.shortcutError}
+              <button onClick={() => navigate("settings")}>修改快捷键</button>
+            </div>
+          )}
+          {loading ? (
+            <div className="loading">
+              <LoaderCircle className="spin" />
+              正在连接本地数据库…
+            </div>
+          ) : (
+            <>
+              <div className="page-heading">
+                <div>
+                  <div className="eyebrow">
+                    {page === "home"
+                      ? "YOUR DEVELOPMENT, ORGANIZED"
+                      : "YOUR LOCAL WORKSPACE"}
+                  </div>
+                  <h1>
+                    {page === "home" ? (
+                      <>
+                        开发，从这里开始<span className="heading-dot">.</span>
+                      </>
+                    ) : (
+                      title
+                    )}
+                  </h1>
+                  <p>
+                    {page === "home"
+                      ? "把常用的一切，放在触手可及的地方。"
+                      : page === "settings"
+                        ? "让工作台融入你的工作习惯。"
+                        : "集中管理你的开发入口，所有数据保存在本机。"}
+                  </p>
+                </div>
+                {page === "home" && (
+                  <button
+                    className="button primary"
+                    onClick={() => navigate("settings")}
+                  >
+                    <Plus size={16} />
+                    设置工作台
+                  </button>
+                )}
+              </div>
+              {page === "home" ? (
+                <Home navigate={navigate} shortcut={prefs.shortcut} />
+              ) : page === "settings" ? (
+                <Settings
+                  info={info}
+                  preferences={prefs}
+                  saving={saving}
+                  save={save}
+                />
+              ) : (
+                <section className="surface">
+                  <Empty
+                    title={
+                      page === "storage"
+                        ? "空间分析将在下一阶段接入"
+                        : "工作台骨架已就绪"
+                    }
+                    text="当前阶段验证应用启动、主题和数据持久化。业务功能按里程碑接入，此页暂无实际业务操作。"
+                    icon={page === "storage" ? HardDrive : Folder}
+                  />
+                </section>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+      <CommandPanel open={panel} onClose={() => setPanel(false)} />
+      {toast && (
+        <div className="toast" role="status">
+          <Check size={16} />
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

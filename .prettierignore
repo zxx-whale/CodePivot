@@ -1,0 +1,11 @@
+node_modules
+dist
+data
+install
+.cache
+artifacts
+src-tauri/target
+pnpm-lock.yaml
+CodePivot_完整开发提示词.txt
+
+src-tauri/gen
