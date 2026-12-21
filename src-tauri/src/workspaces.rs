@@ -3,14 +3,16 @@ use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use tauri::{State, WebviewWindow};
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Workspace {
-    id: i64,
-    name: String,
-    ids: Vec<i64>,
+    pub id: i64,
+    pub name: String,
+    pub ids: Vec<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot: Option<crate::scenes::Snapshot>,
 }
-fn list(conn: &Connection) -> Result<Vec<Workspace>> {
+pub(crate) fn list(conn: &Connection) -> Result<Vec<Workspace>> {
     let mut stmt = conn
         .prepare("SELECT id,name,payload FROM entries WHERE kind=?1 ORDER BY id DESC")
         .map_err(|_| "读取工作区失败")?;
@@ -25,21 +27,49 @@ fn list(conn: &Connection) -> Result<Vec<Workspace>> {
         .map_err(|_| "读取工作区失败")?;
     rows.map(|row| {
         let (id, name, bytes) = row.map_err(|_| "工作区记录异常")?;
-        let ids = serde_json::from_slice(&bytes).map_err(|_| "工作区内容异常，原记录已保留")?;
-        Ok(Workspace { id, name, ids })
+        let (ids, snapshot) = decode(&bytes)?;
+        Ok(Workspace {
+            id,
+            name,
+            ids,
+            snapshot,
+        })
     })
     .collect()
 }
-fn put(conn: &Connection, workspace: Workspace) -> Result<i64> {
+fn decode(bytes: &[u8]) -> Result<(Vec<i64>, Option<crate::scenes::Snapshot>)> {
+    if bytes.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'[') {
+        let ids = serde_json::from_slice(bytes).map_err(|_| "启动清单内容异常，原记录已保留")?;
+        Ok((ids, None))
+    } else {
+        let snapshot: crate::scenes::Snapshot =
+            serde_json::from_slice(bytes).map_err(|_| "快照内容异常或版本不支持，原记录已保留")?;
+        snapshot.validate()?;
+        Ok((snapshot.ids(), Some(snapshot)))
+    }
+}
+pub(crate) fn put(conn: &Connection, mut workspace: Workspace) -> Result<i64> {
     if workspace.name.trim().is_empty()
         || workspace.name.len() > 160
-        || workspace.ids.is_empty()
+        || workspace.id < 0
         || workspace.ids.len() > 30
         || workspace.ids.iter().any(|id| *id <= 0)
     {
-        return Err("请填写名称并选择 1 至 30 个启动入口".into());
+        return Err("请填写名称，启动入口最多 30 个".into());
     }
-    let bytes = serde_json::to_vec(&workspace.ids).map_err(|_| "工作区编码失败")?;
+    let bytes = if let Some(snapshot) = &mut workspace.snapshot {
+        snapshot.validate()?;
+        if snapshot.ids() != workspace.ids {
+            return Err("快照资源引用不一致，请重新打开场景".into());
+        }
+        // 确认状态只由后端运行入口写入，普通保存不能伪造。
+        snapshot.confirmed_plan = None;
+        snapshot.updated_at = crate::scenes::now();
+        serde_json::to_vec(snapshot)
+    } else {
+        serde_json::to_vec(&workspace.ids)
+    }
+    .map_err(|_| "场景编码失败")?;
     if workspace.id == 0 {
         conn.execute(
             "INSERT INTO entries(name,kind,payload) VALUES(?1,?2,?3)",
@@ -116,6 +146,7 @@ mod tests {
                 id: 1,
                 name: "更新".into(),
                 ids: vec![2, 1],
+                snapshot: None,
             },
         )
         .unwrap();
@@ -125,7 +156,8 @@ mod tests {
             Workspace {
                 id: 2,
                 name: "错误".into(),
-                ids: vec![1]
+                ids: vec![1],
+                snapshot: None,
             }
         )
         .is_err());
@@ -133,5 +165,44 @@ mod tests {
             .query_row("SELECT payload FROM entries WHERE id=?1", [2], |r| r.get(0))
             .unwrap();
         assert_eq!(bytes, b"opaque");
+    }
+    #[test]
+    fn unknown_snapshot_and_failed_save_keep_original_bytes() {
+        let d = tempfile::tempdir().unwrap();
+        crate::data::prepare(d.path()).unwrap();
+        let c = crate::db::open(d.path()).unwrap();
+        let id = put(
+            &c,
+            Workspace {
+                id: 0,
+                name: "旧清单".into(),
+                ids: vec![7],
+                snapshot: None,
+            },
+        )
+        .unwrap();
+        let before: Vec<u8> = c
+            .query_row("SELECT payload FROM entries WHERE id=?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(before, b"[7]");
+        assert!(decode(br#"{"version":999}"#).is_err());
+        assert!(put(
+            &c,
+            Workspace {
+                id,
+                name: "".into(),
+                ids: vec![8],
+                snapshot: None
+            }
+        )
+        .is_err());
+        let after: Vec<u8> = c
+            .query_row("SELECT payload FROM entries WHERE id=?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(before, after);
     }
 }

@@ -23,11 +23,13 @@ import {
   suggestedName,
   formPatch,
   websiteSort,
+  pageIncludes,
   type Kind,
   type Item,
 } from "../catalog";
 import { readableError } from "../utils";
 import ResourceEditor from "../components/ResourceEditor";
+import ResourceDelete from "../components/ResourceDelete";
 import ResourceIcon from "../components/ResourceIcon";
 import BrowserBookmarkImport, {
   type BrowserBookmark,
@@ -77,11 +79,15 @@ export function Row({
   launch,
   children,
   active = false,
+  onAction,
+  notify,
 }: {
   item: Item;
   launch: () => void;
   children?: React.ReactNode;
   active?: boolean;
+  onAction?: (action: string) => void;
+  notify?: (message: string) => void;
 }) {
   const Icon = icons[item.kind];
   return (
@@ -107,6 +113,65 @@ export function Row({
         <ArrowUpRight size={14} />
       </button>
       {children}
+      {onAction && (
+        <details
+          className="entry-menu"
+          onToggle={positionMenu}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+              e.currentTarget.open = false;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.currentTarget.open = false;
+              e.currentTarget.querySelector("summary")?.focus();
+            }
+          }}
+        >
+          <summary title="更多操作" aria-label={"更多操作 " + item.title}>
+            <MoreHorizontal size={18} />
+          </summary>
+          <div
+            className="entry-menu-items"
+            onClick={(e) =>
+              e.currentTarget.closest("details")?.removeAttribute("open")
+            }
+          >
+            <button
+              onClick={() =>
+                onAction(
+                  ["folder", "project"].includes(item.kind)
+                    ? "default"
+                    : "open",
+                )
+              }
+            >
+              默认打开
+            </button>
+            {["folder", "project"].includes(item.kind) && item.program && (
+              <button onClick={() => onAction("open")}>用 IDE 打开</button>
+            )}
+            {["folder", "project"].includes(item.kind) && item.terminal && (
+              <button onClick={() => onAction("terminal")}>在终端打开</button>
+            )}
+            {item.kind !== "web" && (
+              <button onClick={() => onAction("locate")}>
+                在资源管理器中定位
+              </button>
+            )}
+            <button
+              onClick={() =>
+                void navigator.clipboard.writeText(item.target).then(
+                  () => notify?.("已复制"),
+                  () => notify?.("无法访问剪贴板"),
+                )
+              }
+            >
+              复制{item.kind === "web" ? "网址" : "路径"}
+            </button>
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -116,6 +181,8 @@ type Props = {
   reload: () => Promise<void>;
   launch: (item: Item, action?: string) => void;
   notify: (message: string) => void;
+  importRequested?: boolean;
+  onImportHandled?: () => void;
 };
 export default function Catalog({
   items,
@@ -123,6 +190,8 @@ export default function Catalog({
   reload,
   launch,
   notify,
+  importRequested,
+  onImportHandled,
 }: Props) {
   const base: Kind =
     page === "projects"
@@ -133,10 +202,11 @@ export default function Catalog({
           ? "app"
           : "file";
   const [draft, setDraft] = useState<Item | null>(null);
+  const [deleting, setDeleting] = useState<Item | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [limit, setLimit] = useState(40);
-  const [addKind, setAddKind] = useState<Kind>("file");
+  const [addKind, setAddKind] = useState<Kind>(base);
   const [tools, setTools] = useState<string[][]>([]);
   const [view, setView] = useState(() => {
     try {
@@ -150,13 +220,14 @@ export default function Catalog({
   const [optimistic, setOptimistic] = useState<Item[] | null>(null);
   const [sorting, setSorting] = useState(false);
   const [importingBookmarks, setImportingBookmarks] = useState(false);
+  useEffect(() => {
+    if (page === "websites" && importRequested) {
+      setImportingBookmarks(true);
+      onImportHandled?.();
+    }
+  }, [page, importRequested, onImportHandled]);
   const [missing, setMissing] = useState<number[]>([]);
-  const list = (optimistic || items).filter(
-    (r) =>
-      page === "resources" ||
-      r.kind === base ||
-      (base === "app" && r.kind === "command"),
-  );
+  const list = (optimistic || items).filter((r) => pageIncludes(page, r.kind));
   const filtered = list.filter(
     (r) => !category || categoryName(r.category) === category,
   );
@@ -215,8 +286,7 @@ export default function Catalog({
           notify("目标不存在，请检查路径");
           return;
         }
-        const chosen =
-          base === "project" ? "project" : base === "app" ? "app" : kind;
+        const chosen = base === "app" ? "app" : kind;
         setDraft({
           ...fresh(chosen),
           target,
@@ -238,10 +308,13 @@ export default function Catalog({
       target: item.target.trim(),
       initials: await initials(item.title.trim()),
     };
-    if (item.id && ["project", "web", "app", "command"].includes(item.kind))
+    if (item.id)
       await call("patch_resource", {
         id: item.id,
-        changes: formPatch(updated),
+        changes: formPatch(
+          updated,
+          items.find((r) => r.id === item.id),
+        ),
       });
     else await call("save_resource", { resource: updated });
     setDraft(null);
@@ -285,23 +358,7 @@ export default function Catalog({
     );
   }
   async function remove(item: Item) {
-    if (
-      !window.confirm(
-        "仅移除快捷入口「" +
-          item.title +
-          "」？\n" +
-          item.target +
-          "\n不会删除源文件。",
-      )
-    )
-      return;
-    try {
-      await call("remove_resource", { id: item.id });
-      await reload();
-      notify("已移除");
-    } catch (e) {
-      notify(readableError(e));
-    }
+    setDeleting(item);
   }
   async function move(item: Item, direction: number) {
     const peers = websiteSort(
@@ -377,10 +434,15 @@ export default function Catalog({
               在资源管理器中定位
             </button>
           )}
-          {item.kind === "project" && item.terminal && (
+          {["project", "folder"].includes(item.kind) && (
+            <button onClick={() => launch(item, "default")}>
+              系统默认打开
+            </button>
+          )}
+          {["project", "folder"].includes(item.kind) && item.terminal && (
             <button onClick={() => launch(item, "terminal")}>打开终端</button>
           )}
-          {item.kind === "project" && item.site && (
+          {["project", "folder"].includes(item.kind) && item.site && (
             <button onClick={() => launch(item, "site")}>打开常用网站</button>
           )}
           <button
@@ -504,24 +566,26 @@ export default function Catalog({
             导入浏览器收藏
           </button>
         )}
-        {page === "resources" && (
+        {["resources", "projects", "tools"].includes(page) && (
           <select
             aria-label="添加类型"
-            value={addKind}
+            value={pageIncludes(page, addKind) ? addKind : base}
             onChange={(e) => setAddKind(e.target.value as Kind)}
           >
-            {Object.entries(kinds).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
+            {Object.entries(kinds)
+              .filter(([kind]) => pageIncludes(page, kind as Kind))
+              .map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
           </select>
         )}
         <button
           className="button primary"
           onClick={() =>
             setDraft({
-              ...fresh(page === "resources" ? addKind : base),
+              ...fresh(pageIncludes(page, addKind) ? addKind : base),
               category: category || "",
             })
           }
@@ -530,8 +594,8 @@ export default function Catalog({
           {page === "resources"
             ? "资源"
             : page === "tools"
-              ? "Agent 工具"
-              : kinds[base]}
+              ? "应用与命令"
+              : kinds[pageIncludes(page, addKind) ? addKind : base]}
         </button>
       </div>
       {!results.length && (
@@ -602,7 +666,7 @@ export default function Catalog({
       )}
       {page === "tools" && (
         <details className="usage">
-          <summary>查找 Agent 工具</summary>
+          <summary>检测开发工具</summary>
           <p>仅检查 PATH 和安装目录，不执行程序或读取配置。</p>
           <button
             className="button"
@@ -615,7 +679,7 @@ export default function Catalog({
                 .catch((e) => notify(readableError(e)))
             }
           >
-            探测 PATH 和安装目录
+            检测开发工具
           </button>
           {tools.map(([name, target]) => (
             <div className="tools-bar" key={name}>
@@ -642,6 +706,14 @@ export default function Catalog({
             </div>
           ))}
         </details>
+      )}
+      {deleting && (
+        <ResourceDelete
+          item={deleting}
+          reload={reload}
+          notify={notify}
+          onClose={() => setDeleting(null)}
+        />
       )}
       {draft && (
         <ResourceEditor

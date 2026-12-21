@@ -1,7 +1,7 @@
 [package]
 name = "codepivot-workbench"
-version = "0.1.0"
-description = "CodePivot / 码枢，本地优先的开发者工作台"
+version = "0.2.0"
+description = "CodePivot / 码枢，本地优先的工作台"
 edition = "2021"
 license = "MIT"
 

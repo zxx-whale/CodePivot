@@ -68,6 +68,16 @@
 .res-main em {
   font-style: normal;
   max-width: 22%;
+  font-size: 11px;
+}
+.entry-menu > summary {
+  min-width: 32px;
+  min-height: 32px;
+  display: grid;
+  place-items: center;
+}
+.res-row .entry-menu {
+  flex-shrink: 0;
 }
 .blank {
   padding: 48px 15px;
@@ -332,6 +342,31 @@
   width: 100%;
   min-width: 0;
 }
+.startup-settings {
+  display: grid;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.startup-settings summary {
+  cursor: pointer;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.startup-settings .field-hint {
+  margin: -3px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+.startup-settings textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.5;
+}
 .editor .input-group select {
   flex: 1;
   width: 0;
@@ -492,4 +527,41 @@
   .bookmark-item em {
     display: none;
   }
+}
+.integrity-list,
+.backup-paths {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.integrity-list {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.integrity-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.integrity-list li:last-child {
+  border-bottom: 0;
+}
+.integrity-list li > span {
+  flex: 1;
+  min-width: 0;
+}
+.integrity-list small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.integrity-list strong {
+  overflow-wrap: anywhere;
+}
+.backup-paths li {
+  margin: 6px 0;
 }

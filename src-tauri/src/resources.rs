@@ -10,10 +10,10 @@ use tauri::{State, WebviewWindow};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct Resource {
-    id: i64,
-    kind: String,
-    title: String,
-    target: String,
+    pub(crate) id: i64,
+    pub(crate) kind: String,
+    pub(crate) title: String,
+    pub(crate) target: String,
     note: String,
     category: String,
     subcategory: String,
@@ -26,14 +26,26 @@ pub struct Resource {
     updated_at: i64,
     last_used_at: i64,
     uses: u32,
-    program: String,
-    args: Vec<String>,
-    cwd: String,
-    terminal: String,
+    pub(crate) program: String,
+    pub(crate) args: Vec<String>,
+    pub(crate) cwd: String,
+    pub(crate) terminal: String,
     site: String,
     initials: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     website_order: Option<i64>,
+}
+impl Resource {
+    pub(crate) fn scene_app(title: String, target: String, args: Vec<String>, cwd: String) -> Self {
+        Self {
+            kind: "app".into(),
+            title,
+            target,
+            args,
+            cwd,
+            ..Default::default()
+        }
+    }
 }
 fn now() -> i64 {
     std::time::UNIX_EPOCH
@@ -56,7 +68,7 @@ fn url(s: &str) -> bool {
             u.host_str().is_some() && u.username().is_empty() && u.password().is_none()
         })
 }
-fn exe(s: &str) -> bool {
+pub(crate) fn exe(s: &str) -> bool {
     let name = Path::new(s)
         .file_name()
         .unwrap_or_default()
@@ -100,7 +112,7 @@ fn validate_entry(r: &Resource) -> Result<()> {
         _ => Err("请选择有效的本地程序、快捷方式或脚本路径".into()),
     }
 }
-fn validate(r: &Resource) -> Result<()> {
+pub(crate) fn validate(r: &Resource) -> Result<()> {
     if r.title.trim().is_empty()
         || r.title.len() > 512
         || r.args.len() > 64
@@ -122,7 +134,7 @@ fn validate(r: &Resource) -> Result<()> {
     }
     Ok(())
 }
-fn read(conn: &Connection, id: i64) -> Result<Resource> {
+pub(crate) fn read(conn: &Connection, id: i64) -> Result<Resource> {
     let (raw, order): (String, Option<i64>) = conn
         .query_row(
             "SELECT payload,website_order FROM resources WHERE id=?1",
@@ -199,6 +211,10 @@ pub struct ResourcePatch {
     target: Option<String>,
     category: Option<String>,
     program: Option<String>,
+    args: Option<Vec<String>>,
+    cwd: Option<String>,
+    terminal: Option<String>,
+    site: Option<String>,
     initials: Option<String>,
     favorite: Option<bool>,
 }
@@ -222,10 +238,58 @@ fn patch(conn: &Connection, id: i64, changes: ResourcePatch) -> Result<()> {
         json["category"] = value.into();
     }
     if let Some(value) = changes.program {
-        if item.kind != "web" || (!value.is_empty() && !exe(&value)) {
+        if item.kind == "web" && !value.is_empty() && !exe(&value) {
             return Err("请选择有效的浏览器 EXE 程序，或使用系统默认浏览器".into());
         }
+        if ["project", "folder"].contains(&item.kind.as_str()) && !value.is_empty() && !exe(&value)
+        {
+            return Err("IDE 路径必须是有效的 EXE 程序".into());
+        }
+        if !["web", "project", "folder"].contains(&item.kind.as_str()) {
+            return Err("当前入口不支持此启动程序设置".into());
+        }
+        item.program = value.clone();
         json["program"] = value.into();
+    }
+    if let Some(value) = changes.args {
+        if !["app", "command"].contains(&item.kind.as_str()) {
+            return Err("启动参数仅适用于应用和命令".into());
+        }
+        if value.len() > 64 || value.iter().any(|s| s.contains(['\0', '\r', '\n'])) {
+            return Err("启动参数最多 64 项，参数内不能包含换行或空字符".into());
+        }
+        item.args = value.clone();
+        json["args"] = serde_json::to_value(value).map_err(|_| "启动参数编码失败")?;
+    }
+    if let Some(value) = changes.cwd {
+        if !["app", "command"].contains(&item.kind.as_str()) {
+            return Err("工作目录仅适用于应用和命令".into());
+        }
+        if !value.is_empty() && !local(&value) {
+            return Err("工作目录必须为本地绝对路径".into());
+        }
+        item.cwd = value.clone();
+        json["cwd"] = value.into();
+    }
+    if let Some(value) = changes.terminal {
+        if !["project", "folder"].contains(&item.kind.as_str()) {
+            return Err("终端设置仅适用于项目目录".into());
+        }
+        if !value.is_empty() && !exe(&value) {
+            return Err("终端路径必须是有效的 EXE 程序".into());
+        }
+        item.terminal = value.clone();
+        json["terminal"] = value.into();
+    }
+    if let Some(value) = changes.site {
+        if !["project", "folder"].contains(&item.kind.as_str()) {
+            return Err("项目网址仅适用于项目目录".into());
+        }
+        if !value.is_empty() && !url(&value) {
+            return Err("常用网站必须是有效的 HTTP 或 HTTPS 网址".into());
+        }
+        item.site = value.clone();
+        json["site"] = value.into();
     }
     if let Some(value) = changes.initials {
         json["initials"] = value.into();
@@ -233,6 +297,7 @@ fn patch(conn: &Connection, id: i64, changes: ResourcePatch) -> Result<()> {
     if let Some(value) = changes.favorite {
         json["favorite"] = value.into();
     }
+    // 只校验本次提供的启动设置，隐藏的旧配置在实际启动时仍会校验。
     validate_entry(&item)?;
     json["updatedAt"] = now().into();
     let encoded = serde_json::to_string(&json).map_err(|_| "编码失败")?;
@@ -316,18 +381,19 @@ pub fn reorder_website(
     move_website(&mut conn, id, direction, neighbor)
 }
 #[tauri::command]
-pub fn remove_resource(window: WebviewWindow, state: State<'_, AppState>, id: i64) -> Result<()> {
+pub fn remove_resource(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    id: i64,
+    references: Vec<crate::workspaces::Workspace>,
+    policy: String,
+) -> Result<()> {
     verify_window(&window)?;
-    state
-        .conn
-        .lock()
-        .map_err(|_| "数据库忙")?
-        .execute("DELETE FROM resources WHERE id=?1", [id])
-        .map_err(|_| "移除失败")?;
-    Ok(())
+    let mut conn = state.conn.lock().map_err(|_| "数据库忙")?;
+    crate::maintenance::remove(&mut conn, id, references, &policy)
 }
 
-fn open_default(target: &str) -> Result<()> {
+pub(crate) fn open_default(target: &str) -> Result<()> {
     #[link(name = "shell32")]
     extern "system" {
         fn ShellExecuteW(
@@ -347,7 +413,7 @@ fn open_default(target: &str) -> Result<()> {
     }
     Ok(())
 }
-fn launch(r: &Resource, action: &str) -> Result<()> {
+pub(crate) fn launch(r: &Resource, action: &str) -> Result<()> {
     validate_entry(r)?;
     let target = Path::new(&r.target);
     if r.kind != "web" && !target.exists() {
@@ -364,6 +430,7 @@ fn launch(r: &Resource, action: &str) -> Result<()> {
             .map_err(|_| "定位失败".into());
     }
     let mut command = match (r.kind.as_str(), action) {
+        ("folder" | "project", "default") if target.is_dir() => return open_default(&r.target),
         ("web", "open") if r.program.is_empty() => return open_default(&r.target),
         ("web", "open") if exe(&r.program) => {
             let mut c = Command::new(&r.program);
@@ -414,13 +481,13 @@ fn launch(r: &Resource, action: &str) -> Result<()> {
             }
             return open_default(&r.target);
         }
-        ("project", "site") if url(&r.site) => return open_default(&r.site),
-        ("project", "terminal") if exe(&r.terminal) => {
+        ("project" | "folder", "site") if url(&r.site) => return open_default(&r.site),
+        ("project" | "folder", "terminal") if exe(&r.terminal) => {
             let mut c = Command::new(&r.terminal);
             c.current_dir(target);
             c
         }
-        ("project", "open") if exe(&r.program) => {
+        ("project" | "folder", "open") if exe(&r.program) => {
             let mut c = Command::new(&r.program);
             c.current_dir(target).arg(target);
             c
@@ -638,6 +705,203 @@ mod tests {
                 )
             );
         }
+    }
+    #[test]
+    fn patches_launch_settings_and_reject_invalid_values() {
+        let (_dir, conn) = database();
+        let app_id = put(
+            &conn,
+            Resource {
+                title: "常用程序".into(),
+                target: r"F:\apps\editor.exe".into(),
+                kind: "app".into(),
+                tags: "旧标签".into(),
+                aliases: "旧别名".into(),
+                note: "旧备注".into(),
+                args: vec!["--旧参数".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        patch(
+            &conn,
+            app_id,
+            ResourcePatch {
+                cwd: Some(r"F:\项目 数据".into()),
+                args: Some(vec!["--open".into(), "文档.txt".into()]),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let app = read(&conn, app_id).unwrap();
+        assert_eq!(app.cwd, r"F:\项目 数据");
+        assert_eq!(app.args, ["--open", "文档.txt"]);
+        assert_eq!(app.tags, "旧标签");
+        assert_eq!(app.aliases, "旧别名");
+        assert_eq!(app.note, "旧备注");
+        assert!(patch(
+            &conn,
+            app_id,
+            ResourcePatch {
+                cwd: Some("relative".into()),
+                ..Default::default()
+            }
+        )
+        .is_err());
+        assert!(patch(
+            &conn,
+            app_id,
+            ResourcePatch {
+                args: Some(vec!["--secret\nnext".into()]),
+                ..Default::default()
+            }
+        )
+        .is_err());
+        assert!(patch(
+            &conn,
+            app_id,
+            ResourcePatch {
+                terminal: Some(r"F:\apps\terminal.exe".into()),
+                ..Default::default()
+            }
+        )
+        .is_err());
+
+        let project_id = put(
+            &conn,
+            Resource {
+                title: "项目目录".into(),
+                target: r"F:\项目 数据".into(),
+                kind: "project".into(),
+                tags: "保留标签".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        patch(
+            &conn,
+            project_id,
+            ResourcePatch {
+                program: Some(r"F:\apps\editor.exe".into()),
+                terminal: Some(r"F:\apps\terminal.exe".into()),
+                site: Some("https://example.org/docs".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let project = read(&conn, project_id).unwrap();
+        assert_eq!(project.program, r"F:\apps\editor.exe");
+        assert_eq!(project.terminal, r"F:\apps\terminal.exe");
+        assert_eq!(project.site, "https://example.org/docs");
+        assert_eq!(project.tags, "保留标签");
+        assert!(patch(
+            &conn,
+            project_id,
+            ResourcePatch {
+                site: Some("javascript:alert(1)".into()),
+                ..Default::default()
+            }
+        )
+        .is_err());
+    }
+    #[test]
+    fn metadata_patch_preserves_invalid_legacy_settings() {
+        let (_dir, conn) = database();
+        let id = put(
+            &conn,
+            Resource {
+                title: "旧入口".into(),
+                kind: "app".into(),
+                target: r"F:\apps\tool.exe".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        conn.execute("UPDATE resources SET payload=json_set(payload,'$.cwd','relative','$.program','old-invalid','$.note','keep') WHERE id=?1", [id]).unwrap();
+        patch(
+            &conn,
+            id,
+            ResourcePatch {
+                title: Some("新名称".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let after = read(&conn, id).unwrap();
+        assert_eq!(after.cwd, "relative");
+        assert_eq!(after.program, "old-invalid");
+        let extra: String = conn
+            .query_row(
+                "SELECT json_extract(payload,'$.note') FROM resources WHERE id=?1",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(extra, "keep");
+        assert!(patch(
+            &conn,
+            id,
+            ResourcePatch {
+                cwd: Some("relative".into()),
+                ..Default::default()
+            }
+        )
+        .is_err());
+    }
+    #[test]
+    fn folder_settings_and_empty_arguments_survive_patch() {
+        let (_dir, conn) = database();
+        let id = put(
+            &conn,
+            Resource {
+                title: "目录".into(),
+                kind: "folder".into(),
+                target: r"F:\资料".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        patch(
+            &conn,
+            id,
+            ResourcePatch {
+                program: Some(r"F:\apps\editor.exe".into()),
+                terminal: Some(r"F:\apps\terminal.exe".into()),
+                site: Some("https://example.org".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(read(&conn, id).unwrap().terminal, r"F:\apps\terminal.exe");
+        let id = put(
+            &conn,
+            Resource {
+                title: "命令".into(),
+                kind: "command".into(),
+                target: r"F:\apps\tool.exe".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        patch(
+            &conn,
+            id,
+            ResourcePatch {
+                args: Some(vec!["".into(), "中文 参数".into(), "".into()]),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(read(&conn, id).unwrap().args, ["", "中文 参数", ""]);
+        assert!(patch(
+            &conn,
+            id,
+            ResourcePatch {
+                args: Some(vec!["x".into(); 65]),
+                ..Default::default()
+            }
+        )
+        .is_err());
     }
     #[test]
     fn tool_without_working_directory_and_scripts_can_be_saved() {

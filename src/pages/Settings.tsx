@@ -1,18 +1,27 @@
 import { useEffect, useState } from "react";
 import { Check, Database, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import type { AppInfo, Preferences } from "../types";
+import type { Item } from "../catalog";
+import DataSafety from "../components/DataSafety";
+import { call } from "../services/api";
+import { readableError } from "../utils";
 export default function Settings({
   info,
   preferences: p,
   saving,
   save,
+  items,
+  reload,
 }: {
   info: AppInfo | null;
   preferences: Preferences;
   saving: boolean;
   save: (p: Preferences) => Promise<void>;
+  items: Item[];
+  reload: () => Promise<void>;
 }) {
   const [shortcut, setShortcut] = useState(p.shortcut);
+  const [directoryError, setDirectoryError] = useState("");
   useEffect(() => setShortcut(p.shortcut), [p.shortcut]);
   return (
     <>
@@ -141,13 +150,24 @@ export default function Settings({
             <Database size={14} />
             SQLite · v{info?.dbVersion ?? "—"}
           </span>
+          <button
+            className="button"
+            onClick={() => {
+              setDirectoryError("");
+              void call("open_data_directory", { backups: false }).catch(
+                (reason) => setDirectoryError(readableError(reason)),
+              );
+            }}
+          >
+            打开数据目录
+          </button>
         </div>
         <div className="setting-row">
           <div>
             <strong>目录选择与迁移</strong>
             <p>
-              开发版使用项目 data，发布版首次启动选择目录。M1
-              暂不迁移已有数据，避免静默搬运或覆盖。
+              开发版使用项目
+              data，发布版首次启动选择目录。数据目录不会静默迁移或覆盖，旧版数据库升级前会自动备份。
             </p>
           </div>
         </div>
@@ -162,15 +182,30 @@ export default function Settings({
           <ShieldCheck size={20} />
         </div>
       </section>
+      {directoryError && (
+        <p role="alert" className="danger">
+          {directoryError}
+        </p>
+      )}
+      <DataSafety items={items} reload={reload} />
+      <section className="surface settings-section">
+        <h2>场景功能</h2>
+        <p>
+          启动清单按顺序打开入口。桌面快照保存所选应用的路径、窗口标题和布局，恢复时按项处理，支持仅整理已运行窗口。
+        </p>
+        <p>
+          场景不会保存未保存文档、网页内部状态或文件内容。取消只阻止后续操作，已经启动或移动的窗口会保留。
+        </p>
+      </section>
       <section className="surface settings-section" aria-label="关于 CodePivot">
         <h2>关于 CodePivot</h2>
         <div className="setting-row">
           <div>
             <strong>CodePivot / 码枢</strong>
-            <p>本地优先的开发者工作台</p>
+            <p>面向高频电脑工作的本地优先工作台</p>
           </div>
           <span className="status-badge" aria-label="应用版本">
-            v{info?.version ?? "0.1.0"}
+            {info ? `v${info.version}` : "桌面应用启动后读取版本"}
           </span>
         </div>
       </section>

@@ -2,9 +2,12 @@ mod bookmarks;
 mod cache;
 mod data;
 mod db;
+mod desktop_windows;
 mod icons;
 mod index;
+mod maintenance;
 mod resources;
+mod scenes;
 mod storage;
 mod vault;
 mod window;
@@ -25,6 +28,7 @@ pub struct AppState {
     root: PathBuf,
     conn: Mutex<rusqlite::Connection>,
     shortcut_error: Mutex<Option<String>>,
+    scenes: std::sync::Arc<Mutex<scenes::Runtime>>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -144,6 +148,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             save_preferences,
+            maintenance::resource_references,
+            maintenance::check_integrity,
+            maintenance::remove_invalid_items,
+            maintenance::create_backup,
+            maintenance::open_data_directory,
+            maintenance::migration_backups,
             resources::resources,
             resources::save_resource,
             resources::patch_resource,
@@ -152,6 +162,12 @@ pub fn run() {
             workspaces::workspaces,
             workspaces::save_workspace,
             workspaces::remove_workspace,
+            scenes::capture_desktop,
+            scenes::scene_monitors,
+            scenes::prepare_workspace,
+            scenes::start_workspace,
+            scenes::workspace_task,
+            scenes::cancel_workspace,
             resources::remove_resource,
             resources::open_resource,
             resources::inspect_path,
@@ -190,6 +206,7 @@ pub fn run() {
                 root: root.clone(),
                 conn: Mutex::new(conn),
                 shortcut_error: Mutex::new(None),
+                scenes: Default::default(),
             });
             let w = tauri::WebviewWindowBuilder::new(
                 app,

@@ -1,0 +1,126 @@
+.command-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+  top: 10vh;
+}
+.command-dialog .matches {
+  min-height: 0;
+  max-height: 48vh;
+  flex: 1 1 auto;
+}
+.command-search,
+.command-filter,
+.command-footer {
+  flex-shrink: 0;
+}
+.command-filter > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-result {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.command-result[aria-selected="true"],
+.command-result:hover {
+  background: var(--accent-soft);
+}
+.command-result button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  flex: 1;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+}
+.command-result svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.command-result button > span {
+  min-width: 0;
+}
+.command-result strong,
+.command-result small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-result strong {
+  font-size: 13px;
+}
+.command-result small {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.command-result .command-more {
+  flex: 0 0 36px;
+  justify-content: center;
+  padding: 6px;
+}
+.command-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 12px 20px;
+  overflow-wrap: anywhere;
+}
+.command-footer {
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.reference-list {
+  padding: 0;
+  list-style: none;
+  max-height: 45vh;
+  overflow: auto;
+}
+.reference-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.reference-list span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.reference-list small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 4px;
+}
+.reference-list button {
+  flex-shrink: 0;
+}
+@media (max-height: 500px) {
+  .command-dialog[open] {
+    top: 4vh;
+    max-height: 92vh;
+  }
+  .command-search {
+    padding: 12px 16px;
+  }
+  .command-filter,
+  .command-footer {
+    padding: 8px 16px;
+  }
+}

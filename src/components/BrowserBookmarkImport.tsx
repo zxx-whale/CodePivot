@@ -26,9 +26,10 @@ export default function BrowserBookmarkImport({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const existingKey = JSON.stringify(existingUrls.map(normalizeUrl).sort());
   const existing = useMemo(
-    () => new Set(existingUrls.map(normalizeUrl)),
-    [existingUrls],
+    () => new Set<string>(JSON.parse(existingKey)),
+    [existingKey],
   );
   const unique = useMemo(() => {
     const seen = new Set(existing);

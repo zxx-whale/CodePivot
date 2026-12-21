@@ -267,6 +267,33 @@ main {
   margin: 0 auto;
   padding: 34px 36px 18px;
 }
+.home-page {
+  padding-top: 16px;
+}
+.home-page .eyebrow {
+  display: none;
+}
+.maintenance-label {
+  margin: 18px 0 8px;
+}
+.home-priority .res-row {
+  padding-block: 4px;
+}
+.home-page .workspace-grid {
+  display: flex;
+  overflow-x: auto;
+}
+.home-page .workspace-card {
+  flex: 0 0 min(260px, 85%);
+}
+.recent-time {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+.home-page .page-heading {
+  margin-bottom: 16px;
+}
 .page-heading {
   display: flex;
   justify-content: space-between;
@@ -574,6 +601,44 @@ h2 svg {
   font-size: 8px;
   letter-spacing: 1.6px;
 }
+.home-priority {
+  margin-bottom: 16px;
+}
+.home-priority .surface:first-child {
+  min-width: 0;
+}
+.first-run-guide {
+  margin-bottom: 16px;
+}
+.home-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+.home-shortcuts button,
+.home-shortcuts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+}
+.home-shortcuts button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.home-shortcuts span {
+  margin-left: auto;
+  border-color: transparent;
+  background: transparent;
+}
 .notice {
   display: flex;
   align-items: center;
@@ -753,6 +818,8 @@ h2 svg {
   box-shadow: none;
 }
 .command-search > button {
+  min-width: 36px;
+  min-height: 36px;
   padding: 0;
   background: none;
   border: none;
@@ -767,7 +834,7 @@ h2 svg {
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   padding: 12px 22px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--faint);
 }
 .command-filter .selected {
@@ -783,7 +850,7 @@ h2 svg {
   padding: 14px 20px;
   color: var(--faint);
   border-top: 1px solid var(--border);
-  font-size: 10px;
+  font-size: 11px;
 }
 .command-footer span {
   display: flex;
@@ -989,10 +1056,10 @@ h2 svg {
   max-width: 100%;
 }
 .workspace-section {
-  margin-bottom: 22px;
+  margin-bottom: 12px;
 }
 .workspace-section .section-heading {
-  padding-block: 15px;
+  padding-block: 11px;
 }
 .workspace-empty {
   margin: 0;
@@ -1037,14 +1104,14 @@ h2 svg {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .workspace-launch small {
   display: block;
   margin-top: 5px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .workspace-edit {
   padding: 10px;

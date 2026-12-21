@@ -1,5 +1,6 @@
 import Desk from "./pages/Desk";
 import { useEffect, useState } from "react";
+import { runLaunch } from "./launch";
 import {
   Check,
   ChevronRight,
@@ -32,16 +33,17 @@ import { call } from "./services/api";
 import "./styles/library.css";
 import Storage from "./pages/Storage";
 import CommandPanel from "./components/CommandPanel";
+import SceneTask from "./components/SceneTask";
 import Home from "./pages/Home";
 import Settings from "./pages/Settings";
 const navigation = [
   { id: "home", title: "工作台", icon: HomeIcon },
-  { id: "resources", title: "资源库", icon: LayoutGrid },
-  { id: "projects", title: "项目", icon: FolderCode },
-  { id: "websites", title: "网站导航", icon: Globe2 },
-  { id: "tools", title: "Agent 工具", icon: Terminal },
-  { id: "desk", title: "保险箱", icon: ShieldCheck },
-  { id: "storage", title: "空间分析", icon: HardDrive },
+  { id: "resources", title: "全部资源", icon: LayoutGrid },
+  { id: "projects", title: "文件与目录", icon: FolderCode },
+  { id: "websites", title: "网站与资料", icon: Globe2 },
+  { id: "tools", title: "应用与命令", icon: Terminal },
+  { id: "desk", title: "片段与保险箱", icon: ShieldCheck },
+  { id: "storage", title: "磁盘与清理", icon: HardDrive },
 ] as const;
 
 function CodePivotMark({ size = 24 }: { size?: number }) {
@@ -80,12 +82,18 @@ export default function App() {
     if (desktop) void reload().catch((e) => setError(readableError(e)));
   }, []);
   async function launch(r: Item, action = "open") {
+    setPanel(false);
+    setToast(`正在启动「${r.title}」`);
     try {
-      await call("open_resource", { id: r.id, action });
-      setPanel(false);
-      await reload();
+      const started = await runLaunch(
+        `resource:${r.id}:${action}`,
+        async () => {
+          await call("open_resource", { id: r.id, action });
+          await reload();
+        },
+      );
+      setToast(started ? `已打开「${r.title}」` : "该入口正在启动，请稍候");
     } catch (e) {
-      setPanel(false);
       setError(readableError(e));
     }
   }
@@ -96,6 +104,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [panel, setPanel] = useState(false);
+  const [importRequested, setImportRequested] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (desktop)
@@ -129,6 +138,7 @@ export default function App() {
   }, [toast]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPanel((v) => !v);
@@ -199,25 +209,32 @@ export default function App() {
             <CodePivotMark />
           </span>
           <span>
-            CodePivot<small>码枢 · 开发者工作台</small>
+            CodePivot<small>码枢 · 工作台</small>
           </span>
         </a>
         <div className="sidebar-caption">
-          我的空间 <span>LOCAL</span>
+          日常使用 <span>LOCAL</span>
         </div>
         <nav>
           {navigation.map((item) => (
-            <button
-              key={item.id}
-              aria-current={page === item.id ? "page" : undefined}
-              className={"nav-item " + (page === item.id ? "active" : "")}
-              title={item.title}
-              aria-label={item.title}
-              onClick={() => navigate(item.id)}
-            >
-              <item.icon size={18} />
-              <span>{item.title}</span>
-            </button>
+            <div key={item.id}>
+              {item.id === "storage" && (
+                <div className="sidebar-caption maintenance-label">
+                  维护工具
+                </div>
+              )}
+              <button
+                key={item.id}
+                aria-current={page === item.id ? "page" : undefined}
+                className={"nav-item " + (page === item.id ? "active" : "")}
+                title={item.title}
+                aria-label={item.title}
+                onClick={() => navigate(item.id)}
+              >
+                <item.icon size={18} />
+                <span>{item.title}</span>
+              </button>
+            </div>
           ))}
         </nav>
         <div className="sidebar-note">
@@ -255,15 +272,15 @@ export default function App() {
           </div>
           <button className="global-search" onClick={() => setPanel(true)}>
             <Search size={15} />
-            <span>搜索资源、项目、网站…</span>
+            <span>搜索资源、场景与动作…</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <span className="local-pill">
-            <i />
-            本地优先
-          </span>
         </header>
-        <main id="main-content" tabIndex={-1}>
+        <main
+          id="main-content"
+          className={page === "home" ? "home-page" : undefined}
+          tabIndex={-1}
+        >
           {!desktop && (
             <div className="notice">
               <Monitor size={16} />
@@ -295,13 +312,13 @@ export default function App() {
                 <div>
                   <div className="eyebrow">
                     {page === "home"
-                      ? "YOUR DEVELOPMENT, ORGANIZED"
-                      : "YOUR LOCAL WORKSPACE"}
+                      ? "CONTINUE WHERE YOU LEFT OFF"
+                      : "LOCAL WORKSPACE"}
                   </div>
                   <h1>
                     {page === "home" ? (
                       <>
-                        开发，从这里开始<span className="heading-dot">.</span>
+                        继续工作<span className="heading-dot">.</span>
                       </>
                     ) : (
                       title
@@ -309,10 +326,10 @@ export default function App() {
                   </h1>
                   <p>
                     {page === "home"
-                      ? "把常用的一切，放在触手可及的地方。"
+                      ? "场景、最近使用和常用入口都在这里。"
                       : page === "settings"
                         ? "让工作台融入你的工作习惯。"
-                        : "集中管理你的开发入口，所有数据保存在本机。"}
+                        : "集中管理常用入口，所有数据保存在本机。"}
                   </p>
                 </div>
                 {page === "home" && (
@@ -336,6 +353,8 @@ export default function App() {
                 />
               ) : page === "settings" ? (
                 <Settings
+                  items={items}
+                  reload={reload}
                   info={info}
                   preferences={prefs}
                   saving={saving}
@@ -353,17 +372,28 @@ export default function App() {
                   reload={reload}
                   launch={launch}
                   notify={setToast}
+                  importRequested={importRequested}
+                  onImportHandled={() => setImportRequested(false)}
                 />
               )}
             </>
           )}
         </main>
       </div>
+      <SceneTask reload={reload} notify={setToast} />
       <CommandPanel
         items={items}
         launch={launch}
         open={panel}
         onClose={() => setPanel(false)}
+        reload={reload}
+        notify={setToast}
+        onError={setError}
+        navigate={navigate}
+        importBookmarks={() => {
+          navigate("websites");
+          setImportRequested(true);
+        }}
       />
       {toast && (
         <div className="toast" role="status">

@@ -1,6 +1,6 @@
 # CodePivot / 码枢
 
-Windows x64 本地开发者工作台。采用 Tauri 2、React、TypeScript 与 SQLite，使用系统 WebView2。
+面向高频电脑工作的 Windows x64 本地优先工作台。v0.2.0 集中管理文件、目录、网站与应用入口，支持命令面板、桌面场景快照和完整数据库备份。采用 Tauri 2、React、TypeScript 与 SQLite，使用系统 WebView2。
 
 ## 开发
 
@@ -22,10 +22,16 @@ pnpm desktop:dev
 
 ## 本机试用
 
-直接启动 install/codepivot-workbench.exe。此目录中另有仅适用于本机的数据位置记录，已从 Git 排除。向其他机器复制免安装程序时仅复制 EXE，首次运行选择数据目录。程序未签名，需安装 WebView2。没有添加系统启动项。
+本次免安装构建位于 `src-tauri/target/release/codepivot-workbench.exe`，未覆盖 `install` 中的旧版。向其他机器复制时仅复制 EXE，首次运行选择数据目录。程序未签名，需安装 WebView2。没有添加系统启动项。
 
-工作台支持本地资源、项目、网站、程序、工作区、加密条目和只读目录统计。完整范围与限制见开发进度。首次试用请用假值验证加密条目。
+首页查看场景、最近使用与收藏。Ctrl+K 搜索资源、场景及动作。场景支持启动清单、主动选择窗口后捕获桌面快照、恢复和仅整理。快照保存路径、标题、参数及布局，无法恢复未保存文档或应用内部状态。首次试用请用假值验证加密条目。
+
+设置提供打开数据目录、一致性数据库备份和失效路径检查。删除资源前明确处理场景引用，清空后的场景保留。数据库版本仍为 4，旧数组清单继续兼容，旧版数据库升级前自动备份。配置导入导出留到 v0.2.1。
+
+完整功能和边界见[用户指南](docs/用户指南.md)、[更新记录](CHANGELOG.md)和[M4 验收记录](docs/v0.2.0-M4验收.md)。
 
 ## 截图
 
-截图按项目要求与源码分离。使用 node scripts/preview.mjs 加仓库外的审计目录路径生成 preview-home.png 与 preview-settings.png。这两张图展示 Edge 预览，实机检查由 scripts/ui.ps1 单独执行。
+截图按项目要求与源码分离，不嵌入用户桌面或个人数据。M4 使用 `scripts/safety-preview.mjs` 生成设置与引用删除的浏览器截图，使用 `scripts/safety-native.ps1` 对隔离合成数据生成真实桌面证据。每次输出的实际目录和测试结果记录在 M4 验收文档中。M3 桌面快照证据见其阶段验收记录。
+
+本机 M4 浏览器截图位于 `.cache/m4-evidence/safety-preview-tNZHIW`，原生成功证据位于 `.cache/m4-evidence/safety-native-b4e4994c32654ed68fe82c024eb3c92d`。原生目录中的 `backup-native.png` 显示真实备份成功结果，`restored-copy-native.png` 显示备份副本启动后的检查结果。截图未提交 Git，原始数据库和日志请勿公开分享。

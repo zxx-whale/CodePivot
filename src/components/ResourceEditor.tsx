@@ -5,6 +5,7 @@ import {
   pathName,
   suggestedName,
   validWebsite,
+  parseArgs,
   type Item,
 } from "../catalog";
 import { readableError } from "../utils";
@@ -21,10 +22,11 @@ export default function ResourceEditor({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(item);
+  const [argsText, setArgsText] = useState(item.args.join("\n"));
+  const [argsEdited, setArgsEdited] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const basic = ["project", "app", "command", "web"].includes(draft.kind);
   useEffect(() => {
     const node = dialog.current!;
     node.showModal();
@@ -50,6 +52,17 @@ export default function ResourceEditor({
       setError(readableError(e));
     }
   }
+  async function pickOptional(key: "cwd" | "program" | "terminal") {
+    try {
+      const path = await open({
+        directory: key === "cwd",
+        multiple: false,
+      });
+      if (path) setDraft((value) => ({ ...value, [key]: path }));
+    } catch (e) {
+      setError(readableError(e));
+    }
+  }
   function field(
     key:
       | "title"
@@ -59,7 +72,8 @@ export default function ResourceEditor({
       | "subcategory"
       | "tags"
       | "aliases"
-      | "note",
+      | "note"
+      | "site",
     label: string,
     choose = false,
   ) {
@@ -119,7 +133,18 @@ export default function ResourceEditor({
           }
           setBusy(true);
           try {
-            await onSave(draft);
+            const args =
+              draft.kind === "app" || draft.kind === "command"
+                ? parseArgs(argsText, item.args, argsEdited)
+                : draft.args;
+            if (
+              (argsEdited || !draft.id) &&
+              args.some((value) => /[\0\r\n]/.test(value))
+            ) {
+              setError("启动参数不能包含空字符或换行");
+              return;
+            }
+            await onSave({ ...draft, args });
           } catch (error) {
             setError(readableError(error));
           } finally {
@@ -165,7 +190,7 @@ export default function ResourceEditor({
               </span>
             </label>
           )}
-          {draft.kind !== "project" && (
+          {["app", "command", "web"].includes(draft.kind) && (
             <label>
               分类
               <input
@@ -187,24 +212,98 @@ export default function ResourceEditor({
               </datalist>
             </label>
           )}
-          {!basic && (
-            <>
-              {field("subcategory", "子分类")}
-              {field("tags", "标签")}
-              {field("aliases", "别名")}
-              {field("note", "备注")}
+          {["project", "folder"].includes(draft.kind) && (
+            <details className="startup-settings">
+              <summary>启动设置</summary>
+              <p className="field-hint">
+                可选配置 IDE、终端和项目常用网站。没有配置 IDE
+                时仍可用系统默认方式打开目录。
+              </p>
               <label>
-                排序值
-                <input
-                  aria-label="排序值"
-                  type="number"
-                  value={draft.sortOrder}
-                  onChange={(e) =>
-                    setDraft({ ...draft, sortOrder: Number(e.target.value) })
-                  }
+                IDE 程序路径
+                <span className="input-group">
+                  <input
+                    aria-label="IDE 程序路径"
+                    value={draft.program}
+                    onChange={(e) =>
+                      setDraft({ ...draft, program: e.target.value })
+                    }
+                    placeholder="例如 C:\\Program Files\\Microsoft VS Code\\Code.exe"
+                  />
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => void pickOptional("program")}
+                  >
+                    选择
+                  </button>
+                </span>
+              </label>
+              <label>
+                终端程序路径
+                <span className="input-group">
+                  <input
+                    aria-label="终端程序路径"
+                    value={draft.terminal}
+                    onChange={(e) =>
+                      setDraft({ ...draft, terminal: e.target.value })
+                    }
+                    placeholder="可选，例如 Windows Terminal"
+                  />
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => void pickOptional("terminal")}
+                  >
+                    选择
+                  </button>
+                </span>
+              </label>
+              {field("site", "项目常用网站")}
+            </details>
+          )}
+          {(draft.kind === "app" || draft.kind === "command") && (
+            <details className="startup-settings">
+              <summary>启动设置</summary>
+              <p className="field-hint">
+                每行一个参数。参数会原样传给程序，不经过命令解释器。请勿填写密码、Token
+                或密钥。
+                空行会作为空字符串参数保留，清空文本表示不传参数。快捷方式和脚本使用系统打开方式，不支持此处参数和工作目录。
+              </p>
+              <label>
+                工作目录
+                <span className="input-group">
+                  <input
+                    aria-label="工作目录"
+                    value={draft.cwd}
+                    onChange={(e) =>
+                      setDraft({ ...draft, cwd: e.target.value })
+                    }
+                    placeholder="可选"
+                  />
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => void pickOptional("cwd")}
+                  >
+                    选择
+                  </button>
+                </span>
+              </label>
+              <label>
+                启动参数
+                <textarea
+                  aria-label="启动参数"
+                  rows={4}
+                  value={argsText}
+                  onChange={(e) => {
+                    setArgsText(e.target.value);
+                    setArgsEdited(true);
+                  }}
+                  placeholder="每行一个参数"
                 />
               </label>
-            </>
+            </details>
           )}
         </fieldset>
         {error && (

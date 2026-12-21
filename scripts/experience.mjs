@@ -109,7 +109,12 @@ const hidden = {
 };
 const original = new Map();
 for (const [index, resource] of resources.entries()) {
-  const value = { ...hidden, ...resource, id: index + 1 };
+  const value = {
+    ...hidden,
+    ...resource,
+    id: index + 1,
+    lastUsedAt: 1_767_000_000 + index,
+  };
   const raw = JSON.stringify(value);
   old.prepare("INSERT INTO resources(payload) VALUES(?)").run(raw);
   original.set(index + 1, value);

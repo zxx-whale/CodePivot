@@ -1,0 +1,148 @@
+.editor.workspace-manager {
+  width: min(800px, calc(100vw - 32px));
+}
+.scene-toolbar,
+.scene-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.scene-toolbar {
+  margin: 12px 0;
+}
+.scene-items,
+.scene-launches,
+.scene-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.scene-item,
+.scene-capture,
+.scene-launches li,
+.scene-results li {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.scene-item-head {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: start;
+}
+.scene-item-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.scene-item-head .scene-check {
+  flex: 1;
+}
+.scene-order button {
+  min-width: 36px;
+  min-height: 32px;
+}
+.editor .scene-check {
+  display: flex;
+  flex-direction: row;
+  align-items: start;
+  gap: 8px;
+}
+.scene-check input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  flex: 0 0 16px;
+  margin-top: 2px;
+}
+.scene-check span {
+  min-width: 0;
+}
+.scene-check strong {
+  display: block;
+  font-size: 13px;
+}
+.scene-capture ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 300px;
+  overflow: auto;
+}
+.scene-capture li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.scene-capture code,
+.scene-capture small,
+.scene-launches code,
+.scene-launches small,
+.scene-results small {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.scene-private {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.scene-fields {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+.scene-item details {
+  margin-top: 10px;
+}
+.scene-item summary {
+  cursor: pointer;
+  font-size: 12px;
+  min-height: 32px;
+  padding-top: 6px;
+}
+.scene-coordinates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.scene-fields input,
+.scene-fields textarea {
+  min-width: 0;
+  width: 100%;
+}
+.scene-fields textarea {
+  min-height: 60px;
+  resize: vertical;
+}
+.editor.scene-task {
+  width: min(700px, calc(100vw - 32px));
+}
+.scene-results strong {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.scene-results span {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 6px 0;
+}
+.scene-launches code {
+  font-size: 12px;
+  margin-top: 4px;
+}
+@media (max-width: 640px) {
+  .scene-item-head {
+    flex-wrap: wrap;
+  }
+  .scene-coordinates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

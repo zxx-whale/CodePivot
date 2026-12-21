@@ -61,20 +61,67 @@ export function validWebsite(value: string) {
     return false;
   }
 }
-export function formPatch(item: Item) {
+export function pageIncludes(page: string, kind: Kind) {
+  return (
+    page === "resources" ||
+    (page === "projects" && ["file", "folder", "project"].includes(kind)) ||
+    (page === "tools" && ["app", "command"].includes(kind)) ||
+    (page === "websites" && kind === "web")
+  );
+}
+export function relativeTime(timestamp: number, now = Date.now()) {
+  const seconds = Math.max(0, Math.floor(now / 1000 - timestamp));
+  if (seconds < 60) return "刚刚";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} 分钟前`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} 小时前`;
+  if (seconds < 86400 * 30) return `${Math.floor(seconds / 86400)} 天前`;
+  return new Date(timestamp * 1000).toLocaleDateString();
+}
+export function parseArgs(text: string, original: string[], edited = false) {
+  if (!edited && text === original.join("\n")) return original;
+  return text === "" ? [] : text.split(/\r?\n/);
+}
+export function formPatch(item: Item, original?: Item) {
   const common = {
     title: item.title.trim(),
     target: item.target.trim(),
     initials: item.initials,
   };
-  if (item.kind === "project") return common;
+  const changed = (fields: Record<string, string | string[]>) =>
+    Object.fromEntries(
+      Object.entries(fields).filter(([key, value]) => {
+        if (!original) return true;
+        const previous = original[key as keyof Item];
+        return (
+          JSON.stringify(value) !==
+          JSON.stringify(
+            typeof previous === "string" ? previous.trim() : previous,
+          )
+        );
+      }),
+    );
+  if (item.kind === "project" || item.kind === "folder")
+    return {
+      ...common,
+      ...changed({
+        program: item.program.trim(),
+        terminal: item.terminal.trim(),
+        site: item.site.trim(),
+      }),
+    };
   if (item.kind === "web")
     return {
       ...common,
       category: item.category.trim(),
-      program: item.program.trim(),
+      ...changed({ program: item.program.trim() }),
     };
-  return { ...common, category: item.category.trim() };
+  if (item.kind === "app" || item.kind === "command")
+    return {
+      ...common,
+      category: item.category.trim(),
+      ...changed({ cwd: item.cwd.trim(), args: item.args }),
+    };
+  return common;
 }
 export function websiteSort(items: Item[]) {
   return [...items].sort(
