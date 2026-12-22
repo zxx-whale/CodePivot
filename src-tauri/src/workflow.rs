@@ -42,6 +42,14 @@ struct ApprovalFile {
     at: i64,
 }
 
+/// 驳回意见：写给 Hermes 守护（Claude）据此重出方案
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+struct RejectFile {
+    note: String,
+    at: i64,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkflowJob {
@@ -276,16 +284,29 @@ fn review(state: &AppState, id: &str, decision: &str, note: &str) -> Result<Work
     if current.state != "awaiting_approval" {
         return Err("方案还没准备好，或已经审核过了".into());
     }
+    let note_text: String = note.trim().chars().take(1000).collect();
+    if decision == "rejected" && note_text.is_empty() {
+        return Err("驳回请写明原因：Claude 会按你的意见重出新方案".into());
+    }
     let approval = ApprovalFile {
         decision: decision.into(),
-        note: note.trim().chars().take(1000).collect(),
+        note: note_text,
         at: now(),
     };
     let raw = serde_json::to_string_pretty(&approval).map_err(|_| "审核结果保存失败")?;
     fs::write(dir.join("approval.json"), raw).map_err(|_| "审核结果保存失败")?;
     match decision {
         "approved" => write_state(&dir, "approved", "你已同意，等待 Hermes 分派执行")?,
-        _ => write_state(&dir, "rejected", "你已驳回，等待 Hermes 处理")?,
+        _ => {
+            // 驳回 = 打回重做：留下意见交 Claude 修订，状态回到待决策
+            let reject = RejectFile {
+                note: approval.note.clone(),
+                at: approval.at,
+            };
+            let raw = serde_json::to_string_pretty(&reject).map_err(|_| "驳回意见保存失败")?;
+            fs::write(dir.join("reject.json"), raw).map_err(|_| "驳回意见保存失败")?;
+            write_state(&dir, "pending_decision", "已驳回，Claude 将按你的意见重出方案")?;
+        }
     }
     log(&dir, decision, &approval.note);
     load_job(&dir).ok_or_else(|| "审核后读取失败".into())

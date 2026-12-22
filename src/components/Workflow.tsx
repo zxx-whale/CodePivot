@@ -75,15 +75,19 @@ export default function Workflow({
   }
 
   async function review(id: string, approved: boolean) {
+    const note = notes[id] || "";
+    if (!approved && !note.trim()) {
+      setError("驳回请写明原因，Claude 会按你的意见重出方案");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      const note = notes[id] || "";
       await (approved
         ? api.workflowApprove(id, note)
         : api.workflowReject(id, note));
       setNotes((prev) => ({ ...prev, [id]: "" }));
-      notify(approved ? "已同意，Hermes 将开始执行" : "已驳回");
+      notify(approved ? "已同意，Hermes 将开始执行" : "已驳回，Claude 将重出方案");
       await load();
     } catch (e) {
       setError(readableError(e));
@@ -172,7 +176,7 @@ export default function Workflow({
                     <textarea
                       className="workflow-note"
                       rows={2}
-                      placeholder="审核意见（可选）：同意就留空，驳回请写原因"
+                      placeholder="审核意见：同意可留空；驳回必须写原因（Claude 会据此重出方案）"
                       value={notes[job.id] || ""}
                       onChange={(e) =>
                         setNotes((prev) => ({
