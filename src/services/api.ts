@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { AppInfo, Preferences } from "../types";
+import type { AppInfo, Preferences, WorkflowJob } from "../types";
 export const desktop = isTauri();
 export async function call<T>(
   command: string,
@@ -23,4 +23,11 @@ export const api = {
       }>;
       errors: string[];
     }>("browser_bookmarks"),
+  workflowJobs: () => call<WorkflowJob[]>("workflow_jobs"),
+  workflowCreate: (requirement: string, resourceId: number) =>
+    call<WorkflowJob>("workflow_create", { requirement, resourceId }),
+  workflowApprove: (id: string, note: string) =>
+    call<WorkflowJob>("workflow_approve", { id, note }),
+  workflowReject: (id: string, note: string) =>
+    call<WorkflowJob>("workflow_reject", { id, note }),
 };

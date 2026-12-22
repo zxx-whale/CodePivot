@@ -1,0 +1,104 @@
+.workflow-form {
+  display: grid;
+  gap: 10px;
+}
+.workflow-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.workflow-row select {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.workflow-form textarea,
+.workflow-note {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+  line-height: 1.5;
+}
+.workflow-form textarea:focus,
+.workflow-note:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.workflow-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+.workflow-list {
+  display: grid;
+  gap: 10px;
+}
+.workflow-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--surface);
+  display: grid;
+  gap: 8px;
+}
+.workflow-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.workflow-head strong {
+  font-size: 14px;
+}
+.workflow-state {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.workflow-state.wait {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.workflow-state.ok {
+  color: var(--success);
+  background: var(--green-soft);
+  border-color: transparent;
+}
+.workflow-state.bad {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: transparent;
+}
+.workflow-req {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.workflow-doc {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.workflow-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}

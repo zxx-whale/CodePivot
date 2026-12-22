@@ -15,6 +15,7 @@ import {
 import Empty from "../components/Empty";
 import type { Page } from "../types";
 import Workspaces from "../components/Workspaces";
+import WorkflowPanel from "../components/Workflow";
 
 export default function Home({
   navigate,
@@ -41,6 +42,7 @@ export default function Home({
 
   return (
     <>
+      <WorkflowPanel items={items} notify={notify} />
       <Workspaces
         items={items}
         reload={reload}

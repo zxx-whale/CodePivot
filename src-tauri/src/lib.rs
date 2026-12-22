@@ -11,6 +11,7 @@ mod scenes;
 mod storage;
 mod vault;
 mod window;
+mod workflow;
 mod workspaces;
 use data::Result;
 use db::Preferences;
@@ -183,7 +184,11 @@ pub fn run() {
             index::search_text,
             cache::dry_run,
             cache::cancel_clean,
-            cache::clean_temp
+            cache::clean_temp,
+            workflow::workflow_jobs,
+            workflow::workflow_create,
+            workflow::workflow_approve,
+            workflow::workflow_reject
         ])
         .setup(|app| {
             let init = || -> Result<(PathBuf, rusqlite::Connection, Preferences)> {

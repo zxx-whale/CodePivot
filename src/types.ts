@@ -24,6 +24,22 @@ export interface AppInfo {
   preferences: Preferences;
   shortcutError: string | null;
 }
+export interface WorkflowJob {
+  id: string;
+  title: string;
+  requirement: string;
+  targetTitle: string;
+  targetPath: string;
+  createdAt: number;
+  state: string;
+  stateLabel: string;
+  message: string;
+  updatedAt: number;
+  decision: string;
+  verify: string;
+  approvalDecision: string;
+  approvalNote: string;
+}
 export const defaultPreferences: Preferences = {
   theme: "system",
   accent: "blue",
