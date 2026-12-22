@@ -98,7 +98,39 @@
 }
 .workflow-actions {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
   align-items: flex-end;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+.workflow-review {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.workflow-toggles {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+.workflow-fail {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--danger);
+  background: var(--danger-soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.workflow-fail strong {
+  color: var(--danger);
+  font-weight: 600;
 }

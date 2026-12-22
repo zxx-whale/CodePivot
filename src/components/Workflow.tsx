@@ -27,6 +27,7 @@ export default function Workflow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState("");
+  const [openVerify, setOpenVerify] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const projects = items.filter(
     (item) => item.kind === "project" || item.kind === "folder",
@@ -155,20 +156,19 @@ export default function Workflow({
                 </span>
               </div>
               <div className="workflow-req">{job.requirement}</div>
-              {job.message && (
-                <div className="muted small">Hermes：{job.message}</div>
+              {job.state === "failed" ? (
+                <div className="workflow-fail">
+                  <strong>失败环节：{job.stage || "未标注"}</strong>
+                  <span>{job.message || "未提供失败原因"}</span>
+                </div>
+              ) : (
+                job.message && (
+                  <div className="muted small">Hermes：{job.message}</div>
+                )
               )}
               <div className="workflow-actions">
-                {job.decision && (
-                  <button
-                    className="button"
-                    onClick={() => setOpen(open === job.id ? "" : job.id)}
-                  >
-                    {open === job.id ? "收起方案" : "查看方案"}
-                  </button>
-                )}
                 {job.state === "awaiting_approval" && (
-                  <>
+                  <div className="workflow-review">
                     <textarea
                       className="workflow-note"
                       rows={2}
@@ -196,23 +196,40 @@ export default function Workflow({
                     >
                       驳回
                     </button>
-                  </>
+                  </div>
                 )}
-                {job.approvalDecision === "approved" && (
-                  <span className="muted small">
-                    已于{" "}
-                    {new Date(job.updatedAt * 1000).toLocaleString()} 同意
-                  </span>
-                )}
+                <div className="workflow-toggles">
+                  {job.approvalDecision === "approved" && (
+                    <span className="muted small">
+                      已于{" "}
+                      {new Date(job.updatedAt * 1000).toLocaleString()} 同意
+                    </span>
+                  )}
+                  {job.decision && (
+                    <button
+                      className="button"
+                      onClick={() => setOpen(open === job.id ? "" : job.id)}
+                    >
+                      {open === job.id ? "收起方案" : "查看方案"}
+                    </button>
+                  )}
+                  {job.verify && (
+                    <button
+                      className="button"
+                      onClick={() =>
+                        setOpenVerify(openVerify === job.id ? "" : job.id)
+                      }
+                    >
+                      {openVerify === job.id ? "收起验收报告" : "查看验收报告"}
+                    </button>
+                  )}
+                </div>
               </div>
               {open === job.id && job.decision && (
                 <pre className="workflow-doc">{job.decision}</pre>
               )}
-              {job.verify && (
-                <>
-                  <span className="muted small">Hermes 验收报告</span>
-                  <pre className="workflow-doc">{job.verify}</pre>
-                </>
+              {openVerify === job.id && job.verify && (
+                <pre className="workflow-doc">{job.verify}</pre>
               )}
             </div>
           ))}

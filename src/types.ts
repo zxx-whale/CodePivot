@@ -34,6 +34,7 @@ export interface WorkflowJob {
   state: string;
   stateLabel: string;
   message: string;
+  stage: string;
   updatedAt: number;
   decision: string;
   verify: string;

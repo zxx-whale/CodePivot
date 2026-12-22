@@ -30,6 +30,7 @@ struct JobFile {
 struct StateFile {
     state: String,
     message: String,
+    stage: String,
     updated_at: i64,
 }
 
@@ -53,6 +54,7 @@ pub struct WorkflowJob {
     state: String,
     state_label: String,
     message: String,
+    stage: String,
     updated_at: i64,
     decision: String,
     verify: String,
@@ -85,6 +87,25 @@ fn valid_id(id: &str) -> bool {
 
 fn jobs_dir(root: &Path) -> PathBuf {
     root.join("workflow").join("jobs")
+}
+
+/// 下一个任务号：zxx_001、zxx_002…（扫描已有目录里最大的序号 +1）
+fn next_id(base: &Path) -> String {
+    let mut max = 0u32;
+    if let Ok(entries) = fs::read_dir(base) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if let Some(rest) = name.strip_prefix("zxx_") {
+                if !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()) {
+                    if let Ok(value) = rest.parse::<u32>() {
+                        max = max.max(value);
+                    }
+                }
+            }
+        }
+    }
+    format!("zxx_{:03}", max + 1)
 }
 
 fn job_dir(root: &Path, id: &str) -> Result<PathBuf> {
@@ -126,6 +147,7 @@ fn write_state(dir: &Path, state: &str, message: &str) -> Result<()> {
     let value = StateFile {
         state: state.into(),
         message: message.into(),
+        stage: String::new(),
         updated_at: now(),
     };
     let raw = serde_json::to_string_pretty(&value).map_err(|_| "状态写入失败")?;
@@ -157,6 +179,7 @@ fn load_job(dir: &Path) -> Option<WorkflowJob> {
         state_label: label(&state_name).to_string(),
         state: state_name,
         message: state.message,
+        stage: state.stage,
         updated_at: state.updated_at,
         decision: text(&dir.join("decision.md")),
         verify: text(&dir.join("verify.md")),
@@ -215,12 +238,7 @@ pub fn workflow_create(
     }
     let base = jobs_dir(&state.root);
     fs::create_dir_all(&base).map_err(|_| "无法创建 workflow 目录，请检查数据目录权限")?;
-    let mut id = format!("J{}", now());
-    let mut suffix = 1;
-    while base.join(&id).exists() {
-        id = format!("J{}-{}", now(), suffix);
-        suffix += 1;
-    }
+    let id = next_id(&base);
     let dir = base.join(&id);
     fs::create_dir(&dir).map_err(|_| "无法创建任务目录")?;
     let title: String = requirement
@@ -328,6 +346,36 @@ mod tests {
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].state_label, "待你审核");
         assert_eq!(jobs[0].decision, "方案内容");
+    }
+
+    #[test]
+    fn next_id_increments_sequence() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path();
+        assert_eq!(next_id(base), "zxx_001");
+        fs::create_dir_all(base.join("zxx_001")).unwrap();
+        fs::create_dir_all(base.join("zxx_007")).unwrap();
+        fs::create_dir_all(base.join("J900001")).unwrap();
+        assert_eq!(next_id(base), "zxx_008");
+    }
+
+    #[test]
+    fn exposes_failure_stage() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = jobs_dir(tmp.path()).join("zxx_001");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("job.json"),
+            r#"{"id":"zxx_001","title":"t","requirement":"req","targetTitle":"p","targetPath":"F:/p","createdAt":1}"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("state.json"),
+            r#"{"state":"failed","message":"执行者返回 1","stage":"执行（codex）","updatedAt":2}"#,
+        )
+        .unwrap();
+        let jobs = list_by_job(tmp.path());
+        assert_eq!(jobs[0].stage, "执行（codex）");
     }
 
     #[test]
