@@ -30,7 +30,7 @@ export default function Workflow({
   const [openVerify, setOpenVerify] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const projects = items.filter(
-    (item) => item.kind === "project" || item.kind === "folder",
+    (item) => item.kind === "project",
   );
 
   async function load() {
@@ -113,7 +113,7 @@ export default function Workflow({
             {projects.length ? (
               projects.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.title} · {item.target}
+                  {item.title}
                 </option>
               ))
             ) : (
