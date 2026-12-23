@@ -30,4 +30,6 @@ export const api = {
     call<WorkflowJob>("workflow_approve", { id, note }),
   workflowReject: (id: string, note: string) =>
     call<WorkflowJob>("workflow_reject", { id, note }),
+  workflowRetry: (id: string) => call<WorkflowJob>("workflow_retry", { id }),
+  workflowTrace: (id: string) => call<string>("workflow_trace", { id }),
 };

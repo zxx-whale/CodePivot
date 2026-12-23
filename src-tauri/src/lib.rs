@@ -188,7 +188,9 @@ pub fn run() {
             workflow::workflow_jobs,
             workflow::workflow_create,
             workflow::workflow_approve,
-            workflow::workflow_reject
+            workflow::workflow_reject,
+            workflow::workflow_retry,
+            workflow::workflow_trace
         ])
         .setup(|app| {
             let init = || -> Result<(PathBuf, rusqlite::Connection, Preferences)> {

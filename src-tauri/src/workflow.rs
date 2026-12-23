@@ -42,6 +42,21 @@ struct ApprovalFile {
     at: i64,
 }
 
+/// 一次执行尝试的现场信息，由 Hermes 的 pivot_run.py 写入。
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+struct RunFile {
+    attempt: u32,
+    status: String,
+    reason: String,
+    session_id: String,
+    executor: String,
+    pid: Option<u32>,
+    started_at: i64,
+    ended_at: i64,
+    exit_code: Option<i32>,
+}
+
 /// 驳回意见：写给 Hermes 守护（Claude）据此重出方案
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -68,18 +83,20 @@ pub struct WorkflowJob {
     verify: String,
     approval_decision: String,
     approval_note: String,
+    approval_at: i64,
+    attempt_count: u32,
 }
 
 fn label(state: &str) -> &'static str {
     match state {
-        "pending_decision" => "等待 Hermes 决策",
-        "deciding" => "Claude 正在出方案",
-        "awaiting_approval" => "待你审核",
-        "approved" => "已批准，等待执行",
-        "rejected" => "已驳回",
-        "executing" => "执行中",
-        "verifying" => "验收中",
-        "done" => "已完成",
+        "pending_decision" => "待执行",
+        "deciding" => "进行中",
+        "awaiting_approval" => "待审核",
+        "approved" => "待执行",
+        "rejected" => "待执行",
+        "executing" => "进行中",
+        "verifying" => "待检验",
+        "done" => "成功",
         "failed" => "失败",
         _ => "状态未知",
     }
@@ -134,13 +151,45 @@ fn text(path: &Path) -> String {
         .to_string()
 }
 
+/// 只取日志末尾，避免把几百 KB 的执行记录塞进每 2 秒一次的列表轮询。
+fn tail(path: &Path, max_chars: usize) -> String {
+    let body = text(path);
+    let chars: Vec<char> = body.chars().collect();
+    if chars.len() <= max_chars {
+        return body;
+    }
+    format!(
+        "…（仅显示末尾 {} 字）\n{}",
+        max_chars,
+        chars[chars.len() - max_chars..].iter().collect::<String>()
+    )
+}
+
+fn attempt_dirs(dir: &Path) -> Vec<PathBuf> {
+    let base = dir.join("attempts");
+    let mut rows: Vec<PathBuf> = fs::read_dir(base)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| path.is_dir())
+                .collect()
+        })
+        .unwrap_or_default();
+    rows.sort();
+    rows
+}
+
 fn log(dir: &Path, event: &str, extra: &str) {
     use std::io::Write;
     let line = format!(
         "{{\"at\":{},\"event\":\"{}\",\"note\":\"{}\"}}\n",
         now(),
         event,
-        extra.replace('\\', " ").replace('"', "'")
+        extra
+            .replace('\\', " ")
+            .replace('"', "'")
+            .replace('\n', " ")
     );
     if let Ok(mut file) = fs::OpenOptions::new()
         .create(true)
@@ -193,6 +242,8 @@ fn load_job(dir: &Path) -> Option<WorkflowJob> {
         verify: text(&dir.join("verify.md")),
         approval_decision: approval.decision,
         approval_note: approval.note,
+        approval_at: approval.at,
+        attempt_count: attempt_dirs(&dir).len() as u32,
     })
 }
 
@@ -305,7 +356,11 @@ fn review(state: &AppState, id: &str, decision: &str, note: &str) -> Result<Work
             };
             let raw = serde_json::to_string_pretty(&reject).map_err(|_| "驳回意见保存失败")?;
             fs::write(dir.join("reject.json"), raw).map_err(|_| "驳回意见保存失败")?;
-            write_state(&dir, "pending_decision", "已驳回，Claude 将按你的意见重出方案")?;
+            write_state(
+                &dir,
+                "pending_decision",
+                "已驳回，Claude 将按你的意见重出方案",
+            )?;
         }
     }
     log(&dir, decision, &approval.note);
@@ -332,6 +387,116 @@ pub fn workflow_reject(
 ) -> Result<WorkflowJob> {
     verify_window(&window)?;
     review(&state, &id, "rejected", &note)
+}
+
+fn retry_dir(dir: &Path) -> Result<WorkflowJob> {
+    let current: StateFile =
+        serde_json::from_str(&fs::read_to_string(dir.join("state.json")).unwrap_or_default())
+            .unwrap_or_default();
+    if current.state != "failed" {
+        return Err("只有失败任务可以重试".into());
+    }
+    let approval: ApprovalFile =
+        serde_json::from_str(&fs::read_to_string(dir.join("approval.json")).unwrap_or_default())
+            .unwrap_or_default();
+    let has_decision = !text(&dir.join("decision.md")).is_empty();
+    let (next, message) = if approval.decision == "approved" && has_decision {
+        (
+            "approved",
+            "已请求重新执行，Hermes 会先检查现有改动再从断点继续",
+        )
+    } else {
+        ("pending_decision", "已请求重新生成方案，等待 Hermes 决策")
+    };
+    write_state(dir, next, message)?;
+    log(
+        dir,
+        "retry_requested",
+        &format!(
+            "{} -> {}；上次原因：{}",
+            current.state, next, current.message
+        ),
+    );
+    load_job(dir).ok_or_else(|| "重试后读取任务失败".into())
+}
+
+#[tauri::command]
+pub fn workflow_retry(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<WorkflowJob> {
+    verify_window(&window)?;
+    let dir = job_dir(&state.root, &id)?;
+    retry_dir(&dir)
+}
+
+fn trace_dir(dir: &Path) -> String {
+    let mut out = String::from("执行回溯（按尝试顺序）\n");
+    let attempts = attempt_dirs(dir);
+    if attempts.is_empty() {
+        out.push_str("\n暂无独立尝试记录；下方保留最近一次执行输出。\n");
+    }
+    for path in attempts {
+        let name = path
+            .file_name()
+            .map(|value| value.to_string_lossy().to_string())
+            .unwrap_or_else(|| "unknown".into());
+        let run: RunFile =
+            serde_json::from_str(&fs::read_to_string(path.join("run.json")).unwrap_or_default())
+                .unwrap_or_default();
+        out.push_str(&format!("\n## {}\n", name));
+        if !run.status.is_empty() {
+            out.push_str(&format!("状态：{}\n", run.status));
+        }
+        if let Some(code) = run.exit_code {
+            out.push_str(&format!("退出码：{}\n", code));
+        }
+        if !run.reason.is_empty() {
+            out.push_str(&format!("中断/失败原因：{}\n", run.reason));
+        }
+        if !run.session_id.is_empty() {
+            out.push_str(&format!(
+                "Codex 会话：{}（可用 codex exec resume {} 续跑）\n",
+                run.session_id, run.session_id
+            ));
+        }
+        let log = tail(&path.join("exec.log"), 2500);
+        if !log.is_empty() {
+            out.push_str("\n--- 该次日志末尾 ---\n");
+            out.push_str(&log);
+            out.push('\n');
+        }
+    }
+    let result = tail(&dir.join("result.md"), 6000);
+    if !result.is_empty() {
+        out.push_str("\n## 最近一次执行结果\n\n");
+        out.push_str(&result);
+        out.push('\n');
+    }
+    let current_log = tail(&dir.join("exec.log"), 10000);
+    if !current_log.is_empty() {
+        out.push_str("\n## 最近一次原始日志末尾\n\n");
+        out.push_str(&current_log);
+        out.push('\n');
+    }
+    let events = tail(&dir.join("log.jsonl"), 4000);
+    if !events.is_empty() {
+        out.push_str("\n## 状态事件\n\n");
+        out.push_str(&events);
+    }
+    out
+}
+
+#[tauri::command]
+pub fn workflow_trace(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<String> {
+    verify_window(&window)?;
+    let dir = job_dir(&state.root, &id)?;
+    Ok(trace_dir(&dir))
 }
 
 #[cfg(test)]
@@ -365,7 +530,7 @@ mod tests {
         fs::write(dir.join("decision.md"), "方案内容").unwrap();
         let jobs = list_by_job(root);
         assert_eq!(jobs.len(), 1);
-        assert_eq!(jobs[0].state_label, "待你审核");
+        assert_eq!(jobs[0].state_label, "待审核");
         assert_eq!(jobs[0].decision, "方案内容");
     }
 
@@ -411,5 +576,48 @@ mod tests {
         .unwrap();
         let jobs = list_by_job(tmp.path());
         assert_eq!(jobs[0].state, "pending_decision");
+    }
+
+    #[test]
+    fn retry_requeues_failed_job_and_trace_reads_attempt() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = jobs_dir(tmp.path()).join("zxx_009");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("job.json"),
+            r#"{"id":"zxx_009","title":"t","requirement":"req","targetTitle":"p","targetPath":"F:/p","createdAt":1}"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("state.json"),
+            r#"{"state":"failed","message":"沙箱中断","stage":"执行阶段（codex）","updatedAt":2}"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("approval.json"),
+            r#"{"decision":"approved","note":"","at":2}"#,
+        )
+        .unwrap();
+        fs::write(dir.join("decision.md"), "已批准方案").unwrap();
+
+        let job = retry_dir(&dir).unwrap();
+        assert_eq!(job.state, "approved");
+        assert!(job.message.contains("断点"));
+        assert!(fs::read_to_string(dir.join("log.jsonl"))
+            .unwrap()
+            .contains("retry_requested"));
+
+        let attempt = dir.join("attempts").join("001-interrupted");
+        fs::create_dir_all(&attempt).unwrap();
+        fs::write(
+            attempt.join("run.json"),
+            r#"{"attempt":1,"status":"interrupted","sessionId":"session-abc"}"#,
+        )
+        .unwrap();
+        fs::write(attempt.join("exec.log"), "最后的执行输出").unwrap();
+        let trace = trace_dir(&dir);
+        assert!(trace.contains("session-abc"));
+        assert!(trace.contains("最后的执行输出"));
+        assert!(trace.contains("retry_requested"));
     }
 }

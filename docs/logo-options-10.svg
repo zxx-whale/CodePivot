@@ -1,0 +1,153 @@
+<svg width="1600" height="1040" viewBox="0 0 1600 1040" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">CodePivot Logo Options 10</title>
+  <desc id="desc">Ten simple logo directions for CodePivot, a local-first developer workbench.</desc>
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2D64EF"/><stop offset="1" stop-color="#1748C9"/></linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#16856A"/><stop offset="1" stop-color="#0C5E4C"/></linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8763CC"/><stop offset="1" stop-color="#6545A6"/></linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#C98B40"/><stop offset="1" stop-color="#A76124"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="13" flood-color="#0F172A" flood-opacity=".14"/>
+    </filter>
+    <style>
+      .title { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 21px; font-weight: 700; fill: #1D2636; }
+      .desc { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 13px; fill: #697487; }
+      .tag { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1040" rx="28" fill="#F7F8FA"/>
+  <text x="72" y="64" fill="#1D2636" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="29" font-weight="700">CodePivot / 码枢</text>
+  <text x="72" y="94" fill="#7C8798" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14">10 个简洁方向 · 适配侧栏、标题栏和桌面应用图标</text>
+
+  <!-- 01 -->
+  <g transform="translate(72 136)">
+    <rect width="280" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="74" y="30" width="132" height="132" rx="31" fill="url(#blue)" filter="url(#shadow)"/>
+    <path d="M105 64L138 96L105 128" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M138 96H177" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="180" cy="96" r="7" fill="#A9C0FF"/>
+    <text x="24" y="216" class="title">01 · 代码枢纽</text>
+    <text x="24" y="248" class="desc">代码入口与中心节点</text>
+    <text x="24" y="272" class="desc">合在一个清晰的符号里。</text>
+    <text x="24" y="342" class="tag" fill="#2D64EF">CODE · HUB</text>
+  </g>
+
+  <!-- 02 -->
+  <g transform="translate(376 136)">
+    <rect width="280" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="74" y="30" width="132" height="132" rx="31" fill="#1D2636" filter="url(#shadow)"/>
+    <path d="M102 66L136 96L102 126M136 96H178" stroke="#7C9DFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M136 96L171 64M136 96L171 128" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="178" cy="96" r="8" fill="#7C9DFF"/>
+    <text x="24" y="216" class="title">02 · 路径合流</text>
+    <text x="24" y="248" class="desc">多个工作路径汇聚，</text>
+    <text x="24" y="272" class="desc">强调 CodePivot 的连接感。</text>
+    <text x="24" y="342" class="tag" fill="#1D2636">FLOW · CONNECT</text>
+  </g>
+
+  <!-- 03 -->
+  <g transform="translate(680 136)">
+    <rect width="280" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="74" y="30" width="132" height="132" rx="31" fill="url(#teal)" filter="url(#shadow)"/>
+    <rect x="104" y="60" width="72" height="72" rx="9" stroke="#fff" stroke-width="9"/>
+    <path d="M140 60V132M104 96H176" stroke="#A9F0D6" stroke-width="8"/>
+    <circle cx="140" cy="96" r="10" fill="#fff"/>
+    <text x="24" y="216" class="title">03 · 资源方格</text>
+    <text x="24" y="248" class="desc">把项目、网站、工具和</text>
+    <text x="24" y="272" class="desc">空间分析收进同一格。</text>
+    <text x="24" y="342" class="tag" fill="#16856A">LOCAL · ORGANIZE</text>
+  </g>
+
+  <!-- 04 -->
+  <g transform="translate(984 136)">
+    <rect width="280" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="74" y="30" width="132" height="132" rx="31" fill="url(#violet)" filter="url(#shadow)"/>
+    <rect x="102" y="58" width="76" height="76" rx="22" stroke="#fff" stroke-width="9"/>
+    <path d="M140 73L163 96L140 119L117 96L140 73Z" fill="#BFA9EF" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
+    <circle cx="140" cy="96" r="7" fill="#6545A6"/>
+    <text x="24" y="216" class="title">04 · 双环枢轴</text>
+    <text x="24" y="248" class="desc">外部工作区围绕中心，</text>
+    <text x="24" y="272" class="desc">突出稳定和聚焦。</text>
+    <text x="24" y="342" class="tag" fill="#8763CC">FOCUS · PIVOT</text>
+  </g>
+
+  <!-- 05 -->
+  <g transform="translate(1288 136)">
+    <rect width="240" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="54" y="30" width="132" height="132" rx="31" fill="url(#orange)" filter="url(#shadow)"/>
+    <rect x="83" y="76" width="63" height="42" rx="6" stroke="#fff" stroke-width="8"/>
+    <path d="M91 68H154V110M99 60H162V102" stroke="#FFD9A9" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="145" cy="97" r="8" fill="#fff"/>
+    <text x="24" y="216" class="title">05 · 项目层叠</text>
+    <text x="24" y="248" class="desc">层叠卡片对应项目与</text>
+    <text x="24" y="272" class="desc">资源，适合产品化表达。</text>
+    <text x="24" y="342" class="tag" fill="#C98B40">PROJECT · STACK</text>
+  </g>
+
+  <!-- 06 -->
+  <g transform="translate(72 584)">
+    <rect width="280" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="74" y="30" width="132" height="132" rx="31" fill="#0F766E" filter="url(#shadow)"/>
+    <path d="M104 68L140 96L176 68M104 124L140 96L176 124" stroke="#A9F0D6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M104 68V124M176 68V124" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="140" cy="96" r="13" fill="#fff"/>
+    <circle cx="140" cy="96" r="6" fill="#0F766E"/>
+    <text x="24" y="216" class="title">06 · 本地结点</text>
+    <text x="24" y="248" class="desc">四个边界节点回到中心，</text>
+    <text x="24" y="272" class="desc">表达本地优先的工作台。</text>
+    <text x="24" y="342" class="tag" fill="#16856A">LOCAL · NODE</text>
+  </g>
+
+  <!-- 07 -->
+  <g transform="translate(376 584)">
+    <rect width="280" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="74" y="30" width="132" height="132" rx="31" fill="#24324A" filter="url(#shadow)"/>
+    <path d="M145 62C121 62 106 77 106 96C106 115 121 130 145 130" stroke="#7C9DFF" stroke-width="12" stroke-linecap="round"/>
+    <path d="M150 62V130M150 62H169C184 62 190 72 190 83C190 94 184 102 169 102H150" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="150" cy="96" r="6" fill="#7C9DFF"/>
+    <text x="24" y="216" class="title">07 · CP 字标</text>
+    <text x="24" y="248" class="desc">直接提炼 CodePivot 的</text>
+    <text x="24" y="272" class="desc">首字母，品牌记忆最强。</text>
+    <text x="24" y="342" class="tag" fill="#24324A">MONOGRAM · CP</text>
+  </g>
+
+  <!-- 08 -->
+  <g transform="translate(680 584)">
+    <rect width="280" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="74" y="30" width="132" height="132" rx="31" fill="url(#blue)" filter="url(#shadow)"/>
+    <path d="M104 65L134 96L104 127M134 96H176" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M158 78L176 96L158 114" stroke="#A9C0FF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="24" y="216" class="title">08 · 分流箭头</text>
+    <text x="24" y="248" class="desc">从代码出发，指向项目、</text>
+    <text x="24" y="272" class="desc">资源和工具等下一步。</text>
+    <text x="24" y="342" class="tag" fill="#2D64EF">START · MOVE</text>
+  </g>
+
+  <!-- 09 -->
+  <g transform="translate(984 584)">
+    <rect width="280" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="74" y="30" width="132" height="132" rx="31" fill="#1D2636" filter="url(#shadow)"/>
+    <rect x="101" y="61" width="78" height="70" rx="9" stroke="#fff" stroke-width="8"/>
+    <path d="M101 81H179M125 61V81" stroke="#7C9DFF" stroke-width="7"/>
+    <path d="M140 98V124M127 111H153" stroke="#A9C0FF" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="140" cy="111" r="6" fill="#fff"/>
+    <text x="24" y="216" class="title">09 · 窗口聚焦</text>
+    <text x="24" y="248" class="desc">一个窗口承载本地工具，</text>
+    <text x="24" y="272" class="desc">中心准星强调效率。</text>
+    <text x="24" y="342" class="tag" fill="#1D2636">WORKSPACE · FOCUS</text>
+  </g>
+
+  <!-- 10 -->
+  <g transform="translate(1288 584)">
+    <rect width="240" height="400" rx="18" fill="#fff" stroke="#E9ECF1"/>
+    <rect x="54" y="30" width="132" height="132" rx="31" fill="url(#violet)" filter="url(#shadow)"/>
+    <path d="M120 60L160 96L120 132L80 96L120 60Z" stroke="#fff" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M120 74V118M98 96H142" stroke="#BFA9EF" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="120" cy="96" r="9" fill="#fff"/>
+    <text x="24" y="216" class="title">10 · 方向枢轴</text>
+    <text x="24" y="248" class="desc">像指南针一样快速定位，</text>
+    <text x="24" y="272" class="desc">适合强调导航与发现。</text>
+    <text x="24" y="342" class="tag" fill="#8763CC">NAVIGATE · PIVOT</text>
+  </g>
+</svg>

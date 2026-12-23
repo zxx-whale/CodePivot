@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Layers, Play, Plus, Pencil } from "lucide-react";
+import { Monitor as MonitorIcon, Play, Plus, Pencil } from "lucide-react";
 import type { Item } from "../catalog";
 import { call, desktop } from "../services/api";
 import { readableError } from "../utils";
@@ -117,27 +117,25 @@ export default function Workspaces({
   return (
     <>
       {!managerOnly && (
-        <section className="surface workspace-section" aria-label="场景">
-          <div className="section-heading">
-            <h2>
-              <Layers size={17} />
-              场景<small className="muted small">{list.length || ""}</small>
-            </h2>
-            <div className="scene-order">
-              <button
-                className="text-button"
-                onClick={() => {
-                  setDraft(empty());
-                  void captureWindows();
-                }}
-              >
-                从当前桌面捕获
-              </button>
-              <button className="text-button" onClick={() => setDraft(empty())}>
-                <Plus size={14} />
-                {list.length ? "管理场景" : "创建场景"}
-              </button>
-            </div>
+        <section className="workspace-section" aria-label="场景">
+          <div className="workspace-actions">
+            <button
+              className="button"
+              onClick={() => {
+                setDraft(empty());
+                void captureWindows();
+              }}
+            >
+              <MonitorIcon size={15} aria-hidden="true" />
+              从当前桌面捕获
+            </button>
+            <button
+              className="button primary"
+              onClick={() => setDraft(empty())}
+            >
+              <Plus size={15} aria-hidden="true" />
+              {list.length ? "管理场景" : "创建场景"}
+            </button>
           </div>
           {list.length ? (
             <div className="workspace-grid">

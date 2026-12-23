@@ -40,6 +40,8 @@ export interface WorkflowJob {
   verify: string;
   approvalDecision: string;
   approvalNote: string;
+  approvalAt: number;
+  attemptCount: number;
 }
 export const defaultPreferences: Preferences = {
   theme: "system",

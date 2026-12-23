@@ -590,12 +590,9 @@ export default function Catalog({
             })
           }
         >
-          ＋ 添加
           {page === "resources"
-            ? "资源"
-            : page === "tools"
-              ? "应用与命令"
-              : kinds[pageIncludes(page, addKind) ? addKind : base]}
+            ? "管理资源"
+            : `＋ 添加${page === "tools" ? "应用与命令" : kinds[pageIncludes(page, addKind) ? addKind : base]}`}
         </button>
       </div>
       {!results.length && (

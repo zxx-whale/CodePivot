@@ -1,16 +1,47 @@
+.workflow {
+  padding: var(--panel-padding);
+  overflow-wrap: anywhere;
+}
+.workflow .small {
+  font-size: 12px;
+  line-height: 1.6;
+}
 .workflow-form {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
+.workflow-project,
+.workflow-project label,
 .workflow-row {
   display: flex;
-  gap: 8px;
-  align-items: flex-start;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
 }
-.workflow-row select {
-  flex: 1 1 260px;
-  min-width: 0;
+.workflow-project label {
+  gap: 7px;
+  font-weight: 600;
+}
+.workflow-project svg {
+  color: var(--accent);
+}
+.workflow-project select {
+  flex: 1 1 210px;
+  max-width: min(100%, 380px);
+  background: var(--bg);
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.workflow-project .small {
+  margin-left: auto;
+}
+.workflow-form textarea {
+  min-height: 112px;
+}
+.workflow-row .button {
+  padding: 10px 18px;
+  font-size: 13px;
 }
 .workflow-form textarea,
 .workflow-note {
@@ -20,9 +51,18 @@
   border-radius: 8px;
   background: var(--bg);
   color: var(--text);
-  padding: 8px 10px;
+  padding: 12px 14px;
   font: inherit;
-  line-height: 1.5;
+  line-height: 1.65;
+}
+.workflow-form textarea::placeholder,
+.workflow-note::placeholder {
+  color: var(--faint);
+}
+.workflow-project select:hover,
+.workflow-form textarea:hover,
+.workflow-note:hover {
+  border-color: var(--muted);
 }
 .workflow-form textarea:focus,
 .workflow-note:focus {
@@ -34,16 +74,22 @@
   font-size: 13px;
 }
 .workflow-list {
+  margin-top: 20px;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 .workflow-card {
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 12px;
+  padding: 16px;
   background: var(--surface);
   display: grid;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.workflow-head .small {
+  margin-left: auto;
 }
 .workflow-head {
   display: flex;
@@ -53,6 +99,43 @@
 }
 .workflow-head strong {
   font-size: 14px;
+}
+.workflow-progress-wrap {
+  display: grid;
+  gap: 5px;
+}
+.workflow-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.workflow-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 180ms ease;
+}
+.workflow-progress.failed > span {
+  background: var(--danger);
+}
+.workflow-progress-labels {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  color: var(--faint);
+  font-size: 12px;
+  text-align: center;
+}
+.workflow-progress-labels span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workflow-actor {
+  color: var(--muted);
+  font-size: 11px;
 }
 .workflow-state {
   font-size: 12px;
@@ -133,4 +216,32 @@
 .workflow-fail strong {
   color: var(--danger);
   font-weight: 600;
+}
+.workflow-followup {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.workflow-followup svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.workflow-attempts {
+  margin-left: auto;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.workflow-trace {
+  max-height: 420px;
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .workflow-attempts {
+    width: 100%;
+    margin-left: 0;
+  }
 }

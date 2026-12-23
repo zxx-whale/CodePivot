@@ -112,7 +112,7 @@ try {
  $null=Find-SafetyControl '发现 1 个问题。暂不可访问的磁盘也会列出，请核对后处理。'
  Save-SafetyImage 'integrity-native.png'
  Write-Output 'PASS 原生检查三项问题，批量清理两种失效场景格式，资源保留'
- Invoke-SafetyControl '全部资源'
+ Invoke-SafetyControl '资源管理'
  [SafetyWindow]::Focus($script:safetyApp.MainWindowHandle)
  Start-Sleep -Milliseconds 500
  Click-SafetyControl '更多操作 合成删除入口'

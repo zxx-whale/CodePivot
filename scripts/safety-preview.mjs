@@ -229,7 +229,7 @@ try {
   }
   pass("设置页浅深主题及三种尺寸无横向溢出");
   await page.setViewportSize({ width: 1280, height: 720 });
-  await nav("全部资源");
+  await nav("资源管理");
   await page.locator(".entry-menu summary").first().click();
   await page.getByRole("button", { name: "移除入口", exact: true }).click();
   let dialog = page.getByRole("dialog");

@@ -11,7 +11,6 @@ import {
   LayoutGrid,
   LoaderCircle,
   Monitor,
-  Plus,
   Search,
   Settings as SettingsIcon,
   ShieldCheck,
@@ -38,7 +37,7 @@ import Home from "./pages/Home";
 import Settings from "./pages/Settings";
 const navigation = [
   { id: "home", title: "工作台", icon: HomeIcon },
-  { id: "resources", title: "全部资源", icon: LayoutGrid },
+  { id: "resources", title: "资源管理", icon: LayoutGrid },
   { id: "projects", title: "文件与目录", icon: FolderCode },
   { id: "websites", title: "网站与资料", icon: Globe2 },
   { id: "tools", title: "应用与命令", icon: Terminal },
@@ -308,40 +307,19 @@ export default function App() {
             </div>
           ) : (
             <>
-              <div className="page-heading">
-                <div>
-                  <div className="eyebrow">
-                    {page === "home"
-                      ? "CONTINUE WHERE YOU LEFT OFF"
-                      : "LOCAL WORKSPACE"}
-                  </div>
-                  <h1>
-                    {page === "home" ? (
-                      <>
-                        继续工作<span className="heading-dot">.</span>
-                      </>
-                    ) : (
-                      title
-                    )}
-                  </h1>
-                  <p>
-                    {page === "home"
-                      ? "场景、最近使用和常用入口都在这里。"
-                      : page === "settings"
+              {page !== "home" && (
+                <div className="page-heading">
+                  <div>
+                    <div className="eyebrow">LOCAL WORKSPACE</div>
+                    <h1>{title}</h1>
+                    <p>
+                      {page === "settings"
                         ? "让工作台融入你的工作习惯。"
                         : "集中管理常用入口，所有数据保存在本机。"}
-                  </p>
+                    </p>
+                  </div>
                 </div>
-                {page === "home" && (
-                  <button
-                    className="button primary"
-                    onClick={() => navigate("resources")}
-                  >
-                    <Plus size={16} />
-                    管理资源
-                  </button>
-                )}
-              </div>
+              )}
               {page === "home" ? (
                 <Home
                   items={items}

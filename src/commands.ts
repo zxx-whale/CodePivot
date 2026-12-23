@@ -6,7 +6,7 @@ export const commands = [
   { id: "home", title: "工作台", keywords: "首页 home gzt", page: "home" },
   {
     id: "resources",
-    title: "全部资源",
+    title: "资源管理",
     keywords: "资源 qbzy",
     page: "resources",
   },

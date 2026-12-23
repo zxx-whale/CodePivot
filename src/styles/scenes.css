@@ -1,3 +1,101 @@
+.workspace-section {
+  padding: var(--panel-padding);
+}
+.workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+.workspace-empty {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  margin: 0;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--faint);
+  font-size: 13px;
+}
+.workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.workspace-card {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+.workspace-card:hover,
+.workspace-card:focus-within {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.workspace-launch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 16px 12px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+.workspace-launch > svg {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 9px;
+  width: 36px;
+  height: 36px;
+  padding: 9px;
+  flex-shrink: 0;
+}
+.workspace-launch span {
+  min-width: 0;
+}
+.workspace-launch strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 600;
+}
+.workspace-launch small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.workspace-edit {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 6px;
+  padding: 6px;
+  font-size: 12px;
+  margin-right: 3px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.workspace-edit:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.workspace-launch:hover {
+  color: var(--accent);
+}
 .editor.workspace-manager {
   width: min(800px, calc(100vw - 32px));
 }
